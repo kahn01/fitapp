@@ -58,20 +58,30 @@ create table if not exists public.daily_summaries (
   total_vitamins jsonb not null default '{}'::jsonb,
   goal_calories integer,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint daily_summaries_user_date_unique unique(user_id,date)
+  updated_at timestamptz not null default now()
 );
 
 create index if not exists food_logs_user_date_idx on public.food_logs(user_id,logged_at desc);
 create index if not exists daily_summaries_user_date_idx on public.daily_summaries(user_id,date desc);
 
+alter table public.profiles enable row level security;
 alter table public.food_logs enable row level security;
 alter table public.daily_summaries enable row level security;
+grant select,insert,update,delete on public.profiles to authenticated;
 grant select,insert,update,delete on public.food_logs to authenticated;
 grant select,insert,update,delete on public.daily_summaries to authenticated;
 
 do $$
 begin
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='profiles' and policyname='profiles_select_own') then
+    create policy profiles_select_own on public.profiles for select to authenticated using ((select auth.uid())=id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='profiles' and policyname='profiles_insert_own') then
+    create policy profiles_insert_own on public.profiles for insert to authenticated with check ((select auth.uid())=id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='profiles' and policyname='profiles_update_own') then
+    create policy profiles_update_own on public.profiles for update to authenticated using ((select auth.uid())=id) with check ((select auth.uid())=id);
+  end if;
   if not exists (select 1 from pg_policies where schemaname='public' and tablename='food_logs' and policyname='food_logs_select_own') then
     create policy food_logs_select_own on public.food_logs for select to authenticated using ((select auth.uid())=user_id);
   end if;
