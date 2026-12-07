@@ -10,7 +10,7 @@ import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
 type Product = {
-  code: string; name: string; brand: string; image: string | null; quantity: string; servingSize: string;
+  code: string; name: string; brand: string; image: string | null; quantity: string; servingSize: string; source?: "usda" | "openfoodfacts";
   per100g: { calories: number; protein: number; carbs: number; fat: number; fiber: number; sugar: number };
   vitamins: Record<string, { value: number; unit: string }>;
 };
@@ -106,7 +106,7 @@ export default function AddFoodPage() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Arama başarısız.");
         setProducts(data.products || []);
-        setSearchError(data.products?.length ? "" : "Eşleşen ürün bulunamadı. Manuel kayıt yapabilirsin.");
+        setSearchError(data.products?.length ? "" : "Eşleşen besin bulunamadı. Farklı yazımla ara veya manuel kayıt yap.");
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setProducts([]);
@@ -133,7 +133,7 @@ export default function AddFoodPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Arama başarısız.");
       setProducts(data.products || []);
-      if (!data.products?.length) setSearchError("Eşleşen ürün bulunamadı. Manuel kayıt yapabilirsin.");
+      if (!data.products?.length) setSearchError("Eşleşen besin bulunamadı. Farklı yazımla ara veya manuel kayıt yap.");
     } catch(e) {
       setSearchError(e instanceof Error ? e.message : "Ürün araması başarısız.");
     } finally { setSearching(false); }
@@ -216,7 +216,7 @@ export default function AddFoodPage() {
   async function addFavorite(){
     if(!userId||!name.trim()){setError("Önce favoriye eklemek için bir besin seç veya adını yaz.");return;}
     const sb=createClient();if(!sb)return;setFavoriteBusy(true);setError("");
-    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?"openfoodfacts":"custom",external_id:selected?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:selected?Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*(Number(amount)||0)/100*1000)/1000,unit:n.unit}])):manualVitamins};
+    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?(selected.source??"openfoodfacts"):"custom",external_id:selected?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:selected?Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*(Number(amount)||0)/100*1000)/1000,unit:n.unit}])):manualVitamins};
     const {data,error}=await sb.from("favorite_foods").upsert(payload,{onConflict:"user_id,food_name,serving_size,serving_unit"}).select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").single();
     setFavoriteBusy(false);if(error){setError("Favori kaydedilemedi: "+error.message);return;}
     setFavorites(items=>[data as Favorite,...items.filter(item=>item.id!==data.id)]);setError("Favorilere eklendi.");
@@ -242,7 +242,7 @@ export default function AddFoodPage() {
       serving_size:Number(amount), serving_unit:unit,
       calories:Number(calories), protein:Number(protein), carbs:Number(carbs), fat:Number(fat),
       fiber:fiber===""?null:Number(fiber), sugar:sugar===""?null:Number(sugar),
-      source:selected?"openfoodfacts":"custom", external_id:selected?.code??null,
+      source:selected?(selected.source??"openfoodfacts"):"custom", external_id:selected?.code??null,
       barcode:selected?.code??null, brand:selected?.brand||null, image_url:selected?.image??null,
       vitamins
     });
@@ -257,14 +257,14 @@ export default function AddFoodPage() {
       <section className="glass rounded-[28px] p-6 sm:p-9">
         <div className="mb-7 flex items-center gap-3">
           <div className="rounded-2xl bg-cyan-200/10 p-3 text-cyan-200"><Moon/></div>
-          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünü ara, genel gıdalar için USDA veritabanını kullan veya manuel gir.</p><Link href={"/food/usda"+(logDate&&logDate!==toLocalDate(new Date())?"?date="+logDate:"")} className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">USDA genel besin araması <Database size={14}/></Link></div>
+          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünleri ve temel besinleri tek aramada bul. Sonuçlar USDA ve Open Food Facts kaynaklarından gelir.</p><Link href={"/food/usda"+(logDate&&logDate!==toLocalDate(new Date())?"?date="+logDate:"")} className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">Ayrıntılı USDA araması <Database size={14}/>.</Link></div>
         </div>
 
         {favorites.length>0&&<div className="mb-5 rounded-2xl border border-amber-200/10 bg-amber-200/[.035] p-4"><div className="mb-3 flex items-center gap-2 text-sm font-medium"><Star size={15} className="text-amber-200"/> Favori besinler</div><div className="flex flex-wrap gap-2">{favorites.map(item=><div key={item.id} className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-white/[.04]"><button type="button" onClick={()=>chooseFavorite(item)} className="px-3 py-2 text-left"><span className="block max-w-[170px] truncate text-xs text-slate-100">{item.food_name}</span><span className="text-[10px] text-slate-500">{item.serving_size} {item.serving_unit} · {Math.round(item.calories)} kcal</span></button><button type="button" aria-label="Favoriyi sil" onClick={()=>removeFavorite(item.id)} className="border-l border-white/10 px-2 py-3 text-slate-500 hover:text-rose-300"><X size={13}/></button></div>)}</div></div>}
         <div className="mb-6 rounded-2xl border border-white/[.08] bg-white/[.025] p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Search size={16} className="text-cyan-200"/> Open Food Facts ürün arama</div>
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Search size={16} className="text-cyan-200"/> Besin veritabanı araması</div>
           <form onSubmit={e=>searchProducts(e)} className="flex gap-2">
-            <input className="field min-w-0 flex-1" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ürün adı veya marka" autoComplete="off"/>
+            <input className="field min-w-0 flex-1" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Örn. haşlanmış tavuk, yumurta, yulaf..." autoComplete="off"/>
             <button disabled={searching||!query.trim()} className="secondary-btn px-4 disabled:opacity-50">{searching?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>}</button>
           </form>
           <div className="mt-3 flex gap-2"><button type="button" onClick={()=>{setScanError("");setScanning(v=>!v);}} className="secondary-btn flex flex-1 items-center justify-center gap-2 text-xs">{scanning?<CameraOff size={15}/>:<Camera size={15}/>} {scanning?"Kamerayı kapat":"Kamerayla barkod okut"}</button></div>
@@ -274,11 +274,11 @@ export default function AddFoodPage() {
             <input className="field min-w-0 flex-1" inputMode="numeric" value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="Barkod numarası"/>
             <button disabled={searching||!barcode.trim()} className="secondary-btn px-4 disabled:opacity-50"><Barcode size={17}/></button>
           </form>
-          <p className="mt-2 text-[11px] leading-4 text-slate-500">Ürün verileri topluluk katkılıdır. Etiketle uyuşmayan değerleri kaydetmeden önce kontrol et. En az 2 karakter yazınca öneriler otomatik gelir. Sonuçlar Open Food Facts veritabanından canlı aranır.</p>
+          <p className="mt-2 text-[11px] leading-4 text-slate-500">En az 2 karakter yazınca öneriler otomatik gelir. Genel besinler USDA, paketli ürünler Open Food Facts üzerinden aranır. Paketli ürün etiketlerini kaydetmeden önce kontrol et.</p>
           {searchError&&<p className="mt-3 text-xs text-amber-200">{searchError}</p>}
           {products.length>0&&<div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{products.map(p=><button type="button" key={p.code} onClick={()=>chooseProduct(p)} className="food-result flex w-full items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.035] p-3 text-left hover:border-cyan-200/30">
             {p.image?<img src={p.image} alt="" className="h-12 w-12 rounded-lg object-contain bg-white"/>:<div className="grid h-12 w-12 place-items-center rounded-lg bg-white/[.06]"><Moon size={18}/></div>}
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-100">{p.name}</span><span className="block truncate text-xs text-slate-500">{p.brand||"Marka belirtilmemiş"} · {p.code}</span></span><span className="rounded-full border border-cyan-200/15 bg-cyan-200/[.07] px-2.5 py-1 text-[10px] font-medium tracking-wide text-cyan-100">{p.source==="usda"?"USDA":"OFF"}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-100">{p.name}</span><span className="block truncate text-xs text-slate-500">{p.source==="usda"?"USDA genel besin":(p.brand||"Marka belirtilmemiş")+" · Open Food Facts"}</span></span><span className="rounded-full border border-cyan-200/15 bg-cyan-200/[.07] px-2.5 py-1 text-[10px] font-medium tracking-wide text-cyan-100">{p.source==="usda"?"USDA":"OFF"}</span>
           </button>)}</div>}
           {selected&&<div className="mt-3 flex items-center justify-between rounded-xl border border-cyan-200/20 bg-cyan-200/[.05] p-3 text-xs"><span className="text-cyan-100">Seçildi: {selected.name}</span><button type="button" onClick={()=>{setSelected(null);setName("");}} className="text-slate-400"><X size={16}/></button></div>}
         </div>
