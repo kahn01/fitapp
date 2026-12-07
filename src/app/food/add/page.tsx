@@ -37,7 +37,7 @@ export default function AddFoodPage() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [searchError,setSearchError] = useState("");
-  const [favorites,setFavorites] = useState<Favorite[]>([]);
+  const [favorites,setFavorites] = useState<Favorite[]>([]);\n  const [manualVitamins,setManualVitamins] = useState<Record<string,{value:number;unit:string}>>({});
   const [favoriteBusy,setFavoriteBusy] = useState(false);
   const [scanning,setScanning] = useState(false);
   const [scanError,setScanError] = useState("");
@@ -205,14 +205,14 @@ export default function AddFoodPage() {
 
 
   function chooseFavorite(item:Favorite){
-    setSelected(null);setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit);setBaseAmount(Number(item.serving_size)||100);
+    setSelected(null);setManualVitamins(item.vitamins??{});setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit);setBaseAmount(Number(item.serving_size)||100);
     const nutrients={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};
     setBaseNutrients(nutrients);setCalories(String(nutrients.calories));setProtein(String(nutrients.protein));setCarbs(String(nutrients.carbs));setFat(String(nutrients.fat));setFiber(String(nutrients.fiber));setSugar(String(nutrients.sugar));
   }
   async function addFavorite(){
     if(!userId||!name.trim()){setError("Önce favoriye eklemek için bir besin seç veya adını yaz.");return;}
     const sb=createClient();if(!sb)return;setFavoriteBusy(true);setError("");
-    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?"openfoodfacts":"custom",external_id:selected?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:selected?selected.vitamins:{}};
+    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?"openfoodfacts":"custom",external_id:selected?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:selected?Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*(Number(amount)||0)/100*1000)/1000,unit:n.unit}])):manualVitamins};
     const {data,error}=await sb.from("favorite_foods").upsert(payload,{onConflict:"user_id,food_name,serving_size,serving_unit"}).select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").single();
     setFavoriteBusy(false);if(error){setError("Favori kaydedilemedi: "+error.message);return;}
     setFavorites(items=>[data as Favorite,...items.filter(item=>item.id!==data.id)]);setError("Favorilere eklendi.");
@@ -232,7 +232,7 @@ export default function AddFoodPage() {
     setBusy(true);
     const localDate = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     const factor = selected ? Math.max(0,Number(amount)||0)/100 : 1;
-    const vitamins = selected ? Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*factor*1000)/1000,unit:n.unit}])) : {};
+    const vitamins = selected ? Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*factor*1000)/1000,unit:n.unit}])) : manualVitamins;
     const {error:insertError} = await sb.from("food_logs").insert({
       user_id:userId, logged_at:localDate, food_name:name.trim(), meal_type:meal,
       serving_size:Number(amount), serving_unit:unit,
@@ -281,7 +281,7 @@ export default function AddFoodPage() {
 
         <div className="mb-4"><button type="button" disabled={!name.trim()||favoriteBusy} onClick={addFavorite} className="secondary-btn flex w-full items-center justify-center gap-2 text-xs disabled:opacity-40"><Star size={15}/> {favoriteBusy?"Kaydediliyor…":"Bu besini favorilere ekle"}</button></div>
         <form onSubmit={save} className="space-y-5">
-          <div><label className="mb-2 block text-sm text-slate-300">Besin adı</label><input className="field" required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setSelected(null);}} placeholder="Örn. Yulaf ezmesi"/></div>
+          <div><label className="mb-2 block text-sm text-slate-300">Besin adı</label><input className="field" required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setSelected(null);setManualVitamins({});}} placeholder="Örn. Yulaf ezmesi"/></div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div><label className="mb-2 block text-sm text-slate-300">Öğün</label><select className="field" value={meal} onChange={e=>setMeal(e.target.value)}><option value="breakfast">Kahvaltı</option><option value="lunch">Öğle</option><option value="dinner">Akşam</option><option value="snack">Atıştırmalık</option></select></div>
             <div><label className="mb-2 block text-sm text-slate-300">Miktar</label><input className="field" type="number" min="0.1" step="0.1" required value={amount} onChange={e=>changeAmount(e.target.value)}/></div>
