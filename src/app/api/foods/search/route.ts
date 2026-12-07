@@ -61,21 +61,23 @@ function extractHits(payload: Record<string, unknown>): OffProduct[] {
 
 async function searchByText(q: string): Promise<OffProduct[]> {
   const headers = {
+    "Content-Type": "application/json",
     "User-Agent": "FitApp/0.3 (https://fitapp-kahn01s-projects.vercel.app)",
   };
 
   // Search-a-licious is the current full-text search service.
   try {
-    const params = new URLSearchParams({
-      q,
-      page: "1",
-      page_size: "12",
-      langs: "tr,en",
-      fields: SEARCH_FIELDS.join(","),
-    });
-    const response = await fetch(`https://search.openfoodfacts.org/search?${params.toString()}`, {
-      method: "GET",
+    const response = await fetch("https://search.openfoodfacts.org/search", {
+      method: "POST",
       headers,
+      body: JSON.stringify({
+        q,
+        page: 1,
+        page_size: 12,
+        langs: ["tr", "en"],
+        fields: SEARCH_FIELDS,
+        boost_phrase: true,
+      }),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
