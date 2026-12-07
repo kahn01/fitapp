@@ -90,6 +90,8 @@ export default function AddFoodPage() {
     const sb = createClient(); if (!sb) return;
     setBusy(true);
     const localDate = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const factor = selected ? Math.max(0,Number(amount)||0)/100 : 1;
+    const vitamins = selected ? Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*factor*1000)/1000,unit:n.unit}])) : {};
     const {error:insertError} = await sb.from("food_logs").insert({
       user_id:userId, logged_at:localDate, food_name:name.trim(), meal_type:meal,
       serving_size:Number(amount), serving_unit:unit,
@@ -97,7 +99,7 @@ export default function AddFoodPage() {
       fiber:fiber===""?null:Number(fiber), sugar:sugar===""?null:Number(sugar),
       source:selected?"openfoodfacts":"custom", external_id:selected?.code??null,
       barcode:selected?.code??null, brand:selected?.brand||null, image_url:selected?.image??null,
-      vitamins:selected?.vitamins??{}
+      vitamins
     });
     setBusy(false);
     if (insertError) { setError("Kayıt eklenemedi: "+insertError.message); return; }
