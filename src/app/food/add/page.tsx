@@ -146,7 +146,14 @@ export default function AddFoodPage() {
     const numeric = Number(value);
     if (!Number.isFinite(currentAmount) || currentAmount <= 0 || !Number.isFinite(numeric)) return;
     setBaseAmount(currentAmount);
-    setBaseNutrients(previous => ({...previous, [key]:numeric}));
+    setBaseNutrients({
+      calories:key==="calories"?numeric:Number(calories)||0,
+      protein:key==="protein"?numeric:Number(protein)||0,
+      carbs:key==="carbs"?numeric:Number(carbs)||0,
+      fat:key==="fat"?numeric:Number(fat)||0,
+      fiber:key==="fiber"?numeric:Number(fiber)||0,
+      sugar:key==="sugar"?numeric:Number(sugar)||0,
+    });
   }
 
   function changeUnit(value:string) {
