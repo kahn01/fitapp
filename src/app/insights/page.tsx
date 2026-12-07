@@ -20,7 +20,7 @@ export default function InsightsPage(){
   const [error,setError]=useState("");
   const [gender,setGender]=useState<"male"|"female"|null>(null);
   const [age,setAge]=useState(25);
-  const [calorieGoal,setCalorieGoal]=useState<number|null>(null);
+  const [calorieGoal,setCalorieGoal]=useState<number|null>(null);\n  const [proteinGoal,setProteinGoal]=useState<number|null>(null);\n  const [todayProtein,setTodayProtein]=useState(0);\n  const [nutrientsWithData,setNutrientsWithData]=useState<NutrientKey[]>([]);
   const [week,setWeek]=useState<Day[]>([]);
   const [todayNutrients,setTodayNutrients]=useState<NutrientTotals>(emptyNutrients());
   const [todayLabel,setTodayLabel]=useState("");
@@ -35,7 +35,7 @@ export default function InsightsPage(){
       const start=shiftDate(today,-6);
       setTodayLabel(new Date().toLocaleDateString("tr-TR",{day:"numeric",month:"long"}));
       const [profileRes,foodRes,waterRes]=await Promise.all([
-        sb.from("profiles").select("gender,birth_date,calorie_goal").eq("id",userData.user.id).maybeSingle(),
+        sb.from("profiles").select("gender,birth_date,calorie_goal,protein_goal_g").eq("id",userData.user.id).maybeSingle(),
         sb.from("food_logs").select("logged_at,calories,protein,vitamins").eq("user_id",userData.user.id).gte("logged_at",start).lte("logged_at",today),
         sb.from("water_logs").select("logged_at,amount_ml").eq("user_id",userData.user.id).gte("logged_at",start).lte("logged_at",today)
       ]);
@@ -43,7 +43,7 @@ export default function InsightsPage(){
       if(profileRes.error||foodRes.error||waterRes.error){setError("Analiz verileri yüklenemedi. Sayfayı yenile.");setLoading(false);return;}
       const profile=profileRes.data;
       const sex=profile?.gender==="male"||profile?.gender==="female"?profile.gender:null;
-      setGender(sex);setCalorieGoal(profile?.calorie_goal??null);
+      setGender(sex);setCalorieGoal(profile?.calorie_goal??null);setProteinGoal(profile?.protein_goal_g??null);
       if(profile?.birth_date){
         const birth=new Date(profile.birth_date+"T12:00:00");
         const now=new Date();
@@ -55,16 +55,16 @@ export default function InsightsPage(){
         const date=shiftDate(start,i);
         return {date,label:new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"}),calories:0,protein:0,water:0};
       });
-      const byDate=new Map<string,Day>(days.map(d=>[d.date,d] as [string,Day]));
+      const byDate=new Map<string,Day>(days.map(d=>[d.date,d] as [string,Day]));\n      let proteinToday=0;
       for(const item of foodRes.data??[]){
         const day=byDate.get(item.logged_at);if(!day)continue;
-        day.calories+=Number(item.calories??0);day.protein+=Number(item.protein??0);
+        day.calories+=Number(item.calories??0);day.protein+=Number(item.protein??0);if(item.logged_at===today)proteinToday+=Number(item.protein??0);
       }
       for(const item of waterRes.data??[]){
         const day=byDate.get(item.logged_at);if(day)day.water+=Number(item.amount_ml??0);
       }
       setWeek(days.map(d=>({...d,calories:Math.round(d.calories),protein:Math.round(d.protein)})));
-      const totals=emptyNutrients();
+      const totals=emptyNutrients();\n      const observed=new Set<NutrientKey>();
       for(const item of foodRes.data??[]){
         if(item.logged_at!==today||!item.vitamins||typeof item.vitamins!=="object")continue;
         const entries=item.vitamins as Record<string,unknown>;
@@ -76,7 +76,7 @@ export default function InsightsPage(){
           if(Number.isFinite(value)&&value>0)totals[key]+=nutrientToCanonical(value,String(entry.unit??nutrientInfo[key].unit),nutrientInfo[key].unit);
         }
       }
-      setTodayNutrients(totals);setLoading(false);
+      setTodayNutrients(totals);setTodayProtein(Math.round(proteinToday));setNutrientsWithData(Array.from(observed));setLoading(false);
     }
     load();
     return()=>{alive=false;};
@@ -85,6 +85,12 @@ export default function InsightsPage(){
   const averageCalories=week.length?Math.round(week.reduce((s,d)=>s+d.calories,0)/7):0;
   const averageProtein=week.length?Math.round(week.reduce((s,d)=>s+d.protein,0)/7):0;
   const totalWater=week.reduce((s,d)=>s+d.water,0);
+  const month=new Date().getMonth()+1;
+  const seasonalFoods=month===12||month<=2?["Mandalina","Portakal","Kivi","Nar","Ispanak","Pırasa","Karnabahar"]:month<=5?["Çilek","Enginar","Bezelye","Kuşkonmaz","Semizotu","Yeşillikler"]:month<=8?["Domates","Biber","Salatalık","Karpuz","Şeftali","Kayısı"]:["Üzüm","İncir","Elma","Armut","Balkabağı","Brokoli"];
+  const nutrientFoods:Record<NutrientKey,string>={vitamin_a:"Havuç, ıspanak ve yumurta sarısı",vitamin_c:"Mevsim meyvesi, kırmızı biber ve maydanoz",vitamin_d:"Yağlı balık, yumurta ve D vitaminiyle zenginleştirilmiş süt",vitamin_e:"Badem, ay çekirdeği ve fındık",vitamin_b1:"Yulaf, kuru baklagil ve tam tahıl",vitamin_b2:"Yoğurt, süt ve yumurta",vitamin_b6:"Nohut, patates ve muz",vitamin_b9:"Ispanak, mercimek ve brokoli",vitamin_b12:"Balık, et, yumurta ve süt ürünleri",calcium:"Yoğurt, kefir, süt ve tahin",iron:"Kırmızı et, mercimek ve ıspanak; yanında C vitamini",magnesium:"Kabak çekirdeği, badem ve yulaf",potassium:"Patates, kuru kayısı ve muz",zinc:"Et, yumurta, kabak çekirdeği ve baklagil"};
+  const lowNutrients=nutrientKeys.filter(key=>targets&&nutrientsWithData.includes(key)&&todayNutrients[key]<targets[key]*.6);
+  const proteinIsLow=proteinGoal!==null&&todayProtein<proteinGoal*.65;
+
   const weekTitle=week.length?new Date(week[0].date+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"short"})+" – "+new Date(week[6].date+"T12:00:00").toLocaleDateString("tr-TR",{day:"numeric",month:"short"}):"Son 7 gün";
   return <main className="min-h-screen px-4 py-7 sm:px-7"><div className="mx-auto max-w-6xl">
     <Link href="/" className="mb-6 inline-flex items-center gap-2 text-sm text-slate-400"><ArrowLeft size={16}/> Dashboard</Link>
@@ -95,6 +101,7 @@ export default function InsightsPage(){
         <div className="glass rounded-2xl p-5"><p className="text-xs text-slate-500">Günlük ortalama protein</p><p className="mt-2 text-3xl font-semibold">{averageProtein} <span className="text-sm font-normal text-slate-500">g</span></p><p className="mt-1 text-xs text-slate-500">Son 7 gün</p></div>
         <div className="glass rounded-2xl p-5"><p className="text-xs text-slate-500">Toplam su</p><p className="mt-2 text-3xl font-semibold">{(totalWater/1000).toFixed(1)} <span className="text-sm font-normal text-slate-500">L</span></p><p className="mt-1 text-xs text-slate-500">Son 7 gün</p></div>
       </div>
+      <section className="glass mb-5 rounded-[24px] p-5 sm:p-6"><div className="mb-4 flex items-center gap-2"><HeartPulse size={18} className="text-violet-200"/><div><h2 className="font-semibold">Bugün için küçük öneriler</h2><p className="text-xs text-slate-500">Kayıtlarına göre çalışan, API kullanmayan basit öneri motoru</p></div></div><div className="grid gap-3 md:grid-cols-2">{proteinGoal!==null&&<div className="rounded-xl border border-white/[.07] bg-white/[.03] p-4"><p className="text-xs font-medium text-cyan-100">Protein</p>{proteinIsLow?<><p className="mt-2 text-sm text-slate-200">Bugün {todayProtein} / {proteinGoal} g protein kaydettin. Hedefinin gerisindesin.</p><p className="mt-2 text-xs leading-5 text-slate-400">Pratik eklemeler: yoğurt veya kefir, yumurta, mercimek, ton balığı ya da tavuk.</p></>:<p className="mt-2 text-sm text-slate-300">Protein kaydın hedefinin en az %65'ine ulaştı. Günün kalanında dengeli devam et.</p>}</div>}<div className="rounded-xl border border-white/[.07] bg-white/[.03] p-4"><p className="text-xs font-medium text-emerald-100">Mevsiminde beslen</p><p className="mt-2 text-sm text-slate-200">Bu dönemde öne çıkanlar: {seasonalFoods.slice(0,4).join(", ")}.</p><p className="mt-2 text-xs leading-5 text-slate-400">Mevsim ürünlerini öğünlerine eklemek çeşitliliği artırır.</p></div>{lowNutrients.slice(0,4).map(key=><div key={key} className="rounded-xl border border-amber-200/10 bg-amber-200/[.035] p-4"><p className="text-xs font-medium text-amber-100">{nutrientInfo[key].label} kaydın düşük</p><p className="mt-2 text-sm text-slate-200">Bugünkü kayıtlarda hedefin %{Math.round(todayNutrients[key]/(targets?.[key]||1)*100)} kadarı görünüyor.</p><p className="mt-2 text-xs leading-5 text-slate-400">Besin seçenekleri: {key==="vitamin_c"?seasonalFoods.slice(0,3).join(", "):nutrientFoods[key]}.</p></div>)}</div><p className="mt-4 text-[11px] leading-5 text-slate-500">Bu öneriler yapay zekâ veya tıbbi değerlendirme değildir; kayıtlı besin verilerine dayalı basit kurallardır. Etiket/mikro besin verisi olmayan besinler eksik alım gibi sayılmaz. Özellikle D vitamini ve demir gibi konularda yalnızca uygulama önerisiyle takviye kullanma.</p></section>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="glass rounded-[24px] p-5"><div className="mb-4 flex items-center gap-2"><Activity size={18} className="text-cyan-200"/><div><h2 className="font-semibold">Kalori eğilimi</h2><p className="text-xs text-slate-500">Günlük alınan enerji</p></div></div><div className="h-64 w-full"><ResponsiveContainer width="100%" height="100%"><AreaChart data={week}><defs><linearGradient id="calorieFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#67e8f9" stopOpacity={0.35}/><stop offset="95%" stopColor="#67e8f9" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false}/><XAxis dataKey="label" tick={{fill:"#94a3b8",fontSize:11}} axisLine={false} tickLine={false}/><YAxis tick={{fill:"#64748b",fontSize:10}} axisLine={false} tickLine={false} width={42}/><Tooltip contentStyle={{background:"#111827",border:"1px solid rgba(255,255,255,.12)",borderRadius:12}}/><Area type="monotone" dataKey="calories" name="Kalori" stroke="#67e8f9" fill="url(#calorieFill)" strokeWidth={2.5}/>{calorieGoal&&<ReferenceLine y={calorieGoal} stroke="#a78bfa" strokeDasharray="5 5" label={{value:"Hedef",fill:"#a78bfa",fontSize:10}}/>}</AreaChart></ResponsiveContainer></div></section>
         <section className="glass rounded-[24px] p-5"><div className="mb-4 flex items-center gap-2"><HeartPulse size={18} className="text-violet-200"/><div><h2 className="font-semibold">Protein eğilimi</h2><p className="text-xs text-slate-500">Günlük protein alımı</p></div></div><div className="h-64 w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={week}><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false}/><XAxis dataKey="label" tick={{fill:"#94a3b8",fontSize:11}} axisLine={false} tickLine={false}/><YAxis tick={{fill:"#64748b",fontSize:10}} axisLine={false} tickLine={false} width={35}/><Tooltip contentStyle={{background:"#111827",border:"1px solid rgba(255,255,255,.12)",borderRadius:12}}/><Bar dataKey="protein" name="Protein (g)" fill="#a78bfa" radius={[7,7,0,0]}/></BarChart></ResponsiveContainer></div></section>
