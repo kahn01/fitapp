@@ -9,6 +9,13 @@ import { useRouter } from "next/navigation";
 type SetRow = { reps: string; weight: string; done: boolean };
 type ExerciseRow = { id: string; name: string; muscle: string; sets: SetRow[] };
 type SessionRow = { id: string; title: string; started_at: string; duration_minutes: number | null; exercises: ExerciseRow[] };
+const programTemplates = [
+  { name: "Push", exercises: ["Chest Press Machine","Shoulder Press","Lateral Raise","Cable Triceps Pushdown"] },
+  { name: "Pull", exercises: ["Lat Pulldown","Seated Row","Biceps Curl"] },
+  { name: "Legs", exercises: ["Leg Press","Leg Curl","Leg Extension"] },
+  { name: "Upper", exercises: ["Chest Press Machine","Lat Pulldown","Seated Row","Shoulder Press","Biceps Curl","Cable Triceps Pushdown"] },
+  { name: "Full Body", exercises: ["Leg Press","Chest Press Machine","Lat Pulldown","Shoulder Press","Plank"] },
+];
 const catalog = [
   { name: "Chest Press Machine", muscle: "Göğüs", equipment: "Makine" },
   { name: "Lat Pulldown", muscle: "Sırt", equipment: "Makine" },
@@ -60,6 +67,17 @@ export default function TrainingPage() {
   const totalSets = useMemo(() => exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0), [exercises]);
   const completedSets = useMemo(() => exercises.reduce((sum, exercise) => sum + exercise.sets.filter(set => set.done).length, 0), [exercises]);
 
+  function loadTemplate(templateName: string) {
+    const template = programTemplates.find(item => item.name === templateName);
+    if (!template) return;
+    setTitle(template.name + " antrenmanı");
+    setStartedAt(new Date().toISOString());
+    setExercises(template.exercises.map(name => {
+      const item = catalog.find(entry => entry.name === name);
+      return blankExercise(name, item?.muscle ?? "Genel");
+    }));
+    setNotice(template.name + " şablonu yüklendi. Ağırlıkları kendi seviyene göre ayarla.");
+  }
   function addExercise(name: string, muscle: string) {
     setStartedAt(current => current || new Date().toISOString());
     setExercises(current => [...current, blankExercise(name, muscle)]);
@@ -105,6 +123,7 @@ export default function TrainingPage() {
     {notice && <div role="status" className="mb-4 rounded-xl border border-emerald-200/20 bg-emerald-200/5 p-3 text-sm text-emerald-100">{notice}</div>}
     <section className="glass rounded-3xl p-5 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><div className="rounded-xl bg-emerald-100/10 p-3 text-emerald-100"><Dumbbell/></div><div><h2 className="font-semibold">Antrenman oluştur</h2><p className="text-xs text-slate-500">{exercises.length} egzersiz · {totalSets} set · {completedSets} tamamlandı</p></div></div><button className="secondary-btn text-sm" onClick={() => { setExercises([]); setStartedAt(new Date().toISOString()); setTitle("Full Body"); setNotice("Yeni antrenman başlatıldı."); }}>Yeni antrenman</button></div>
+      <div className="mb-4"><p className="mb-2 text-xs text-slate-500">Hazır program şablonları</p><div className="flex flex-wrap gap-2">{programTemplates.map(template => <button key={template.name} onClick={() => loadTemplate(template.name)} className="secondary-btn text-xs">{template.name}</button>)}</div></div>
       <label className="mb-4 block text-sm text-slate-300">Antrenman adı<input className="field mt-2" value={title} onChange={e => setTitle(e.target.value)} placeholder="Örn. Göğüs + Triceps"/></label>
       {exercises.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center"><Dumbbell className="mx-auto mb-3 text-slate-500" size={26}/><p className="text-sm text-slate-300">Henüz egzersiz eklemedin.</p><p className="mt-1 text-xs text-slate-500">Kütüphaneden hareket seçerek antrenmanını oluştur.</p></div> : <div className="space-y-3">{exercises.map((exercise, index) => <article key={exercise.id} className="rounded-2xl border border-white/10 bg-white/[.02] p-4"><div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-sm font-semibold">{index + 1}. {exercise.name}</p><p className="text-xs text-slate-500">{exercise.muscle}</p></div><button aria-label="Egzersizi kaldır" onClick={() => setExercises(current => current.filter(x => x.id !== exercise.id))} className="rounded-lg p-2 text-slate-500 hover:bg-rose-400/10 hover:text-rose-200"><Trash2 size={16}/></button></div><div className="space-y-2">{exercise.sets.map((set, i) => <div key={i} className="grid grid-cols-[42px_1fr_1fr_40px] items-center gap-2"><span className="text-xs text-slate-500">Set {i + 1}</span><label className="text-[10px] text-slate-500">Tekrar<input aria-label="Tekrar" className="field mt-1 !p-2" type="number" min="1" max="300" value={set.reps} onChange={e => updateSet(exercise.id, i, { reps: e.target.value })}/></label><label className="text-[10px] text-slate-500">Kg<input aria-label="Ağırlık kg" className="field mt-1 !p-2" type="number" min="0" max="1000" step=".5" value={set.weight} onChange={e => updateSet(exercise.id, i, { weight: e.target.value })}/></label><button aria-label="Set tamamlandı" onClick={() => updateSet(exercise.id, i, { done: !set.done })} className={"mt-4 grid h-9 w-9 place-items-center rounded-lg border " + (set.done ? "border-emerald-200/40 bg-emerald-200/15 text-emerald-100" : "border-white/10 text-slate-500")}><Check size={16}/></button></div>)}</div><button onClick={() => addSet(exercise.id)} className="mt-3 inline-flex items-center gap-1 text-xs text-emerald-100"><Plus size={14}/> Set ekle</button></article>)}</div>}
       <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => setShowCatalog(v => !v)} className="secondary-btn inline-flex items-center gap-2 text-sm"><Plus size={16}/> Egzersiz ekle</button><button onClick={finishWorkout} disabled={!exercises.length || busy} className="primary-btn inline-flex items-center gap-2 text-sm disabled:opacity-40"><Save size={16}/>{busy ? "Kaydediliyor…" : "Antrenmanı bitir ve kaydet"}</button></div>
