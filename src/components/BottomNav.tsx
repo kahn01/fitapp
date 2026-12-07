@@ -9,7 +9,7 @@ const items = [
   { href: "/", label: "Bugün", icon: Flame, match: (p: string) => p === "/" },
   { href: "/food/add", label: "Ekle", icon: Plus, match: (p: string) => p.startsWith("/food") },
   { href: "/training", label: "Spor", icon: Dumbbell, match: (p: string) => p.startsWith("/training") },
-  { href: "/insights", label: "Analiz", icon: Activity, match: (p: string) => p.startsWith("/insights") || p.startsWith("/progress") || p.startsWith("/habits") || p.startsWith("/coach") },
+  { href: "/insights", label: "Analiz", icon: Activity, match: (p: string) => p.startsWith("/insights") || p.startsWith("/progress") || p.startsWith("/habits") || p.startsWith("/coach") || p.startsWith("/reports") },
   { href: "/profile", label: "Profil", icon: User, match: (p: string) => p.startsWith("/profile") },
 ];
 
