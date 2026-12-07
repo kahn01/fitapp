@@ -55,7 +55,7 @@ export default function InsightsPage(){
         const date=shiftDate(start,i);
         return {date,label:new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"}),calories:0,protein:0,water:0};
       });
-      const byDate=new Map(days.map(d=>[d.date,d]));
+      const byDate=new Map<string,Day>(days.map(d=>[d.date,d] as [string,Day]));
       for(const item of foodRes.data??[]){
         const day=byDate.get(item.logged_at);if(!day)continue;
         day.calories+=Number(item.calories??0);day.protein+=Number(item.protein??0);
