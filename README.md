@@ -1,30 +1,39 @@
 # FitApp
 
-Soft Lunar Glass temalı, modern kalori ve mikro besin takip uygulaması.
+Soft Lunar Glass temalı, mobil uyumlu kalori, makro, mikro besin ve su takip uygulaması.
 
 ## Teknoloji
 Next.js 15 · TypeScript · Tailwind CSS 4 · Framer Motion · Supabase · Recharts
 
 ## Özellikler
 - Supabase Auth ile e-posta kayıt/giriş
-- Profil sihirbazı ve Mifflin-St Jeor BMR/TDEE hesaplaması
-- Aktivite seviyesine göre kişisel kalori hedefi
-- Cut / Maintain / Bulk hedefleri ve manuel kalori ayarı
-- Soft Lunar Glass, mobil uyumlu dashboard
-- Faz 2: Open Food Facts + USDA besin arama ve günlük kayıt
-- Faz 3: Makro/mikro besin dashboard'u ve haftalık analiz
+- Profil oluşturma ve Mifflin-St Jeor BMR/TDEE hesaplaması
+- Kişisel kalori hedefi ve Cut / Maintain / Bulk etiketleri
+- Open Food Facts paketli ürün ve barkod araması
+- USDA FoodData Central genel besin araması
+- Porsiyona göre otomatik kalori ve makro ölçekleme
+- 14 vitamin/mineral için günlük toplam ve yaş/cinsiyet referans yüzdeleri
+- RLS korumalı, kalıcı su takibi (250 ml kayıtlar)
+- Son 7 gün kalori, protein ve su grafikleri
+- Mobil uyumlu Soft Lunar Glass arayüzü
 
 ## Geliştirme
 1. `npm install`
 2. `.env.example` dosyasını `.env.local` olarak kopyala.
 3. Supabase URL ve publishable/anon key değerlerini ekle.
-4. `npm run dev`
+4. İsteğe bağlı olarak USDA API key ekle. Key yoksa sınırlı `DEMO_KEY` kullanılır.
+5. `npm run dev`
 
-## Dokümanlar
-- [Roadmap](./docs/ROADMAP.md)
-- [Database Schema](./docs/DATABASE_SCHEMA.md)
-- [Theme](./docs/THEME.md)
-- [Phase 1 Setup](./docs/PHASE1_SETUP.md)
+## Ortam değişkenleri
+- `NEXT_PUBLIC_SUPABASE_URL`: Supabase proje URL'si
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase publishable/anon key
+- `USDA_API_KEY`: İsteğe bağlı USDA FoodData Central anahtarı; sunucu tarafında kullanılır.
 
-## Durum
-Faz 1 başlangıç uygulaması GitHub'a eklendi ve Vercel projesine bağlandı. Gerçek kullanıcı kayıtları için FitApp'e özel Supabase projesi ve ortam değişkenleri gereklidir.
+## Veritabanı
+Supabase migration dosyaları `supabase/migrations` içindedir. Water tracking migration'ı `water_logs` tablosunu ve kullanıcıya özel RLS politikalarını ekler.
+
+## Veri doğruluğu
+Open Food Facts topluluk katkılı ürün verisi sunar. USDA araması genel gıda verileri içindir. Mikro besin yüzdeleri yaş/cinsiyet referans değerleridir, tıbbi öneri değildir. Bir üründe bulunmayan mikro besin verisi sıfır alım olarak yorumlanmamalıdır.
+
+## Canlı uygulama
+https://fitapp-kahn01s-projects.vercel.app
