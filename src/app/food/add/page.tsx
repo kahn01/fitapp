@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X } from "lucide-react";
+import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X, Star, Camera, CameraOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
+type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
 type Product = {
   code: string; name: string; brand: string; image: string | null; quantity: string; servingSize: string;
   per100g: { calories: number; protein: number; carbs: number; fat: number; fiber: number; sugar: number };
@@ -35,6 +36,12 @@ export default function AddFoodPage() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [searchError,setSearchError] = useState("");
+  const [favorites,setFavorites] = useState<Favorite[]>([]);
+  const [favoriteBusy,setFavoriteBusy] = useState(false);
+  const [scanning,setScanning] = useState(false);
+  const [scanError,setScanError] = useState("");
+  const videoRef = useRef<HTMLVideoElement|null>(null);
+  const streamRef = useRef<MediaStream|null>(null);
 
   useEffect(() => {
     const sb = createClient();
@@ -42,8 +49,38 @@ export default function AddFoodPage() {
     sb.auth.getUser().then(({data}) => {
       if (!data.user) { router.replace("/auth"); return; }
       setUserId(data.user.id);
+      const {data:favs}=await sb.from("favorite_foods").select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(30);
+      if(favs)setFavorites(favs as Favorite[]);
     });
   },[router]);
+
+
+  useEffect(()=>{
+    if(!scanning)return;
+    let cancelled=false;let frame=0;
+    const stop=()=>{if(streamRef.current){streamRef.current.getTracks().forEach(track=>track.stop());streamRef.current=null;}};
+    async function start(){
+      try{
+        const Detector=(window as unknown as {BarcodeDetector?:new(options:{formats:string[]})=>{detect:(source:HTMLVideoElement)=>Promise<Array<{rawValue:string}>>}}).BarcodeDetector;
+        if(!Detector){setScanError("Bu tarayıcı kameradan barkod okumayı desteklemiyor. Barkod numarasını elle girebilirsin.");setScanning(false);return;}
+        if(!navigator.mediaDevices?.getUserMedia){setScanError("Kamera erişimi kullanılamıyor. HTTPS ve kamera iznini kontrol et.");setScanning(false);return;}
+        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+        if(cancelled){stream.getTracks().forEach(track=>track.stop());return;}
+        streamRef.current=stream;
+        const video=videoRef.current;if(!video)return;
+        video.srcObject=stream;await video.play();
+        const detector=new Detector({formats:["ean_13","ean_8","upc_a","upc_e","code_128"]});
+        const scan=async()=>{
+          if(cancelled||!videoRef.current||videoRef.current.readyState<2)return;
+          try{const codes=await detector.detect(videoRef.current);if(codes[0]?.rawValue){const value=codes[0].rawValue;setBarcode(value);setScanning(false);setScanError("");const response=await fetch("/api/foods/search?"+new URLSearchParams({barcode:value}));const data=await response.json();if(response.ok&&data.products?.length)chooseProduct(data.products[0]);else setSearchError("Barkod bulundu ancak ürün veritabanında eşleşme yok. Ürün adını arat veya manuel ekle.");return;}}catch{}
+          if(!cancelled)frame=requestAnimationFrame(scan);
+        };
+        frame=requestAnimationFrame(scan);
+      }catch(e){setScanError(e instanceof Error?e.message:"Kamera açılamadı. Kamera iznini kontrol et.");setScanning(false);stop();}
+    }
+    start();
+    return()=>{cancelled=true;cancelAnimationFrame(frame);stop();};
+  },[scanning]);
 
   useEffect(() => {
     const term = query.trim();
@@ -168,6 +205,24 @@ export default function AddFoodPage() {
     }
   }
 
+
+  function chooseFavorite(item:Favorite){
+    setSelected(null);setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit);setBaseAmount(Number(item.serving_size)||100);
+    const nutrients={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};
+    setBaseNutrients(nutrients);setCalories(String(nutrients.calories));setProtein(String(nutrients.protein));setCarbs(String(nutrients.carbs));setFat(String(nutrients.fat));setFiber(String(nutrients.fiber));setSugar(String(nutrients.sugar));
+  }
+  async function addFavorite(){
+    if(!userId||!name.trim()){setError("Önce favoriye eklemek için bir besin seç veya adını yaz.");return;}
+    const sb=createClient();if(!sb)return;setFavoriteBusy(true);setError("");
+    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?"openfoodfacts":"custom",external_id:selected?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:selected?selected.vitamins:{}};
+    const {data,error}=await sb.from("favorite_foods").upsert(payload,{onConflict:"user_id,food_name,serving_size,serving_unit"}).select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").single();
+    setFavoriteBusy(false);if(error){setError("Favori kaydedilemedi: "+error.message);return;}
+    setFavorites(items=>[data as Favorite,...items.filter(item=>item.id!==data.id)]);setError("Favorilere eklendi.");
+  }
+  async function removeFavorite(id:string){
+    const sb=createClient();if(!sb||!userId)return;const {error}=await sb.from("favorite_foods").delete().eq("id",id).eq("user_id",userId);if(error){setError("Favori silinemedi: "+error.message);return;}setFavorites(items=>items.filter(item=>item.id!==id));
+  }
+
   async function save(e:React.FormEvent) {
     e.preventDefault(); setError("");
     if (!userId) { setError("Oturum bulunamadı. Yeniden giriş yap."); return; }
@@ -203,12 +258,16 @@ export default function AddFoodPage() {
           <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünü ara, genel gıdalar için USDA veritabanını kullan veya manuel gir.</p><Link href="/food/usda" className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">USDA genel besin araması <Database size={14}/></Link></div>
         </div>
 
+        {favorites.length>0&&<div className="mb-5 rounded-2xl border border-amber-200/10 bg-amber-200/[.035] p-4"><div className="mb-3 flex items-center gap-2 text-sm font-medium"><Star size={15} className="text-amber-200"/> Favori besinler</div><div className="flex flex-wrap gap-2">{favorites.map(item=><div key={item.id} className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-white/[.04]"><button type="button" onClick={()=>chooseFavorite(item)} className="px-3 py-2 text-left"><span className="block max-w-[170px] truncate text-xs text-slate-100">{item.food_name}</span><span className="text-[10px] text-slate-500">{item.serving_size} {item.serving_unit} · {Math.round(item.calories)} kcal</span></button><button type="button" aria-label="Favoriyi sil" onClick={()=>removeFavorite(item.id)} className="border-l border-white/10 px-2 py-3 text-slate-500 hover:text-rose-300"><X size={13}/></button></div>)}</div></div>}
         <div className="mb-6 rounded-2xl border border-white/[.08] bg-white/[.025] p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Search size={16} className="text-cyan-200"/> Open Food Facts ürün arama</div>
           <form onSubmit={e=>searchProducts(e)} className="flex gap-2">
             <input className="field min-w-0 flex-1" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ürün adı veya marka" autoComplete="off"/>
             <button disabled={searching||!query.trim()} className="secondary-btn px-4 disabled:opacity-50">{searching?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>}</button>
           </form>
+          <div className="mt-3 flex gap-2"><button type="button" onClick={()=>{setScanError("");setScanning(v=>!v);}} className="secondary-btn flex flex-1 items-center justify-center gap-2 text-xs">{scanning?<CameraOff size={15}/>:<Camera size={15}/>} {scanning?"Kamerayı kapat":"Kamerayla barkod okut"}</button></div>
+          {scanning&&<div className="mt-3 overflow-hidden rounded-xl border border-cyan-200/20 bg-black"><video ref={videoRef} muted playsInline className="max-h-64 w-full object-cover"/><p className="p-2 text-center text-xs text-cyan-100">Barkodu kameranın önüne yerleştir.</p></div>}
+          {scanError&&<p className="mt-2 text-xs text-amber-200">{scanError}</p>}
           <form onSubmit={e=>searchProducts(e,true)} className="mt-2 flex gap-2">
             <input className="field min-w-0 flex-1" inputMode="numeric" value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="Barkod numarası"/>
             <button disabled={searching||!barcode.trim()} className="secondary-btn px-4 disabled:opacity-50"><Barcode size={17}/></button>
@@ -222,6 +281,7 @@ export default function AddFoodPage() {
           {selected&&<div className="mt-3 flex items-center justify-between rounded-xl border border-cyan-200/20 bg-cyan-200/[.05] p-3 text-xs"><span className="text-cyan-100">Seçildi: {selected.name}</span><button type="button" onClick={()=>{setSelected(null);setName("");}} className="text-slate-400"><X size={16}/></button></div>}
         </div>
 
+        <div className="mb-4"><button type="button" disabled={!name.trim()||favoriteBusy} onClick={addFavorite} className="secondary-btn flex w-full items-center justify-center gap-2 text-xs disabled:opacity-40"><Star size={15}/> {favoriteBusy?"Kaydediliyor…":"Bu besini favorilere ekle"}</button></div>
         <form onSubmit={save} className="space-y-5">
           <div><label className="mb-2 block text-sm text-slate-300">Besin adı</label><input className="field" required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setSelected(null);}} placeholder="Örn. Yulaf ezmesi"/></div>
           <div className="grid gap-4 sm:grid-cols-3">
