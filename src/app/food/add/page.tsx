@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X, Star, Camera, CameraOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { readLogDate, toLocalDate } from "@/lib/dates";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
@@ -16,6 +17,8 @@ type Product = {
 
 export default function AddFoodPage() {
   const router = useRouter();
+  const [logDate,setLogDate] = useState("");
+  useEffect(() => { setLogDate(readLogDate()); }, []);
   const [userId,setUserId] = useState<string|null>(null);
   const [name,setName] = useState("");
   const [meal,setMeal] = useState("breakfast");
@@ -231,7 +234,7 @@ export default function AddFoodPage() {
     }
     const sb = createClient(); if (!sb) return;
     setBusy(true);
-    const localDate = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const localDate = readLogDate();
     const factor = selected ? Math.max(0,Number(amount)||0)/100 : 1;
     const vitamins = selected ? Object.fromEntries(Object.entries(selected.vitamins).map(([key,n])=>[key,{value:Math.round(n.value*factor*1000)/1000,unit:n.unit}])) : manualVitamins;
     const {error:insertError} = await sb.from("food_logs").insert({
@@ -245,7 +248,7 @@ export default function AddFoodPage() {
     });
     setBusy(false);
     if (insertError) { setError("Kayıt eklenemedi: "+insertError.message); return; }
-    router.push("/"); router.refresh();
+    router.push(localDate===toLocalDate(new Date())?"/":"/?date="+localDate); router.refresh();
   }
 
   return <main className="min-h-screen px-4 py-8">
@@ -254,7 +257,7 @@ export default function AddFoodPage() {
       <section className="glass rounded-[28px] p-6 sm:p-9">
         <div className="mb-7 flex items-center gap-3">
           <div className="rounded-2xl bg-cyan-200/10 p-3 text-cyan-200"><Moon/></div>
-          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünü ara, genel gıdalar için USDA veritabanını kullan veya manuel gir.</p><Link href="/food/usda" className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">USDA genel besin araması <Database size={14}/></Link></div>
+          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünü ara, genel gıdalar için USDA veritabanını kullan veya manuel gir.</p><Link href={"/food/usda"+(logDate&&logDate!==toLocalDate(new Date())?"?date="+logDate:"")} className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">USDA genel besin araması <Database size={14}/></Link></div>
         </div>
 
         {favorites.length>0&&<div className="mb-5 rounded-2xl border border-amber-200/10 bg-amber-200/[.035] p-4"><div className="mb-3 flex items-center gap-2 text-sm font-medium"><Star size={15} className="text-amber-200"/> Favori besinler</div><div className="flex flex-wrap gap-2">{favorites.map(item=><div key={item.id} className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-white/[.04]"><button type="button" onClick={()=>chooseFavorite(item)} className="px-3 py-2 text-left"><span className="block max-w-[170px] truncate text-xs text-slate-100">{item.food_name}</span><span className="text-[10px] text-slate-500">{item.serving_size} {item.serving_unit} · {Math.round(item.calories)} kcal</span></button><button type="button" aria-label="Favoriyi sil" onClick={()=>removeFavorite(item.id)} className="border-l border-white/10 px-2 py-3 text-slate-500 hover:text-rose-300"><X size={13}/></button></div>)}</div></div>}
