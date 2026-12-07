@@ -42,7 +42,7 @@ function normalize(product: OffProduct) {
 
 export async function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 100);
-  const barcode = (request.nextUrl.searchParams.get("barcode") ?? "").replace(/\\D/g, "").slice(0, 14);
+  const barcode = (request.nextUrl.searchParams.get("barcode") ?? "").replace(/[^0-9]/g, "").slice(0, 14);
   if (!q && !barcode) return NextResponse.json({ error: "Ürün adı veya barkod gir." }, { status: 400 });
 
   const base = "https://world.openfoodfacts.org";
