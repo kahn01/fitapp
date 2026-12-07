@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, Apple, Flame, GlassWater, HeartPulse, LogOut, Moon, Plus, Settings2, Sparkles, Target, Utensils, Waves } from "lucide-react";
+import { Activity, ArrowRight, Apple, Flame, GlassWater, HeartPulse, LogOut, Moon, Plus, Settings2, Sparkles, Target, Utensils, Waves, Trash2, Clock3 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { getGoalDetails, goalLabels, type GoalType } from "@/lib/calculations";
 import Link from "next/link";
 
 type Profile = { full_name?: string | null; calorie_goal?: number | null; tdee?: number | null; bmr?: number | null; goal_type?: GoalType | null; weight_kg?: number | null };
+type MealLog = { id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; created_at:string };
 const demoProfile: Profile = {};
 
 export default function Home() {
@@ -17,6 +18,8 @@ export default function Home() {
   const [calories,setCalories] = useState(0);
   const [macros,setMacros] = useState({protein:0,carbs:0,fat:0});
   const [water,setWater] = useState(0);
+  const [mealLogs,setMealLogs] = useState<MealLog[]>([]);
+  const [deletingMeal,setDeletingMeal] = useState<string|null>(null);
   const [showGoal,setShowGoal] = useState(false);
   const [goal,setGoal] = useState(2000);
   const [todayLabel,setTodayLabel] = useState("");
@@ -59,6 +62,18 @@ export default function Home() {
       }
     }
     setProfile(p=>({...p,calorie_goal:goal,goal_type:goalInfo.goalType})); setShowGoal(false); setNotice("Günlük hedef güncellendi.");
+  }
+  async function deleteMeal(id:string){
+    if(!window.confirm("Bu öğün kaydını silmek istediğine emin misin?"))return;
+    const supabase=createClient();if(!supabase)return;
+    const {data}=await supabase.auth.getUser();if(!data.user)return;
+    setDeletingMeal(id);
+    const {error}=await supabase.from("food_logs").delete().eq("id",id).eq("user_id",data.user.id);
+    if(error){setNotice("Öğün silinemedi: "+error.message);setDeletingMeal(null);return;}
+    const removed=mealLogs.find(item=>item.id===id);
+    setMealLogs(items=>items.filter(item=>item.id!==id));
+    if(removed){setCalories(v=>Math.max(0,Math.round(v-Number(removed.calories||0))));setMacros(v=>({protein:Math.max(0,Math.round(v.protein-Number(removed.protein||0))),carbs:Math.max(0,Math.round(v.carbs-Number(removed.carbs||0))),fat:Math.max(0,Math.round(v.fat-Number(removed.fat||0)))}));}
+    setDeletingMeal(null);setNotice("Öğün kaydı silindi.");
   }
   async function addWater(){
     const supabase=createClient();if(!supabase)return;
