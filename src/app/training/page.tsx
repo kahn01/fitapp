@@ -61,6 +61,7 @@ export default function TrainingPage() {
   const completedSets = useMemo(() => exercises.reduce((sum, exercise) => sum + exercise.sets.filter(set => set.done).length, 0), [exercises]);
 
   function addExercise(name: string, muscle: string) {
+    setStartedAt(current => current || new Date().toISOString());
     setExercises(current => [...current, blankExercise(name, muscle)]);
     setShowCatalog(false);
   }
