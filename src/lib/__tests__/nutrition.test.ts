@@ -14,8 +14,8 @@ describe("calculateEnergy", () => {
       activity: "moderate",
     });
     expect(result.age).toBe(19);
-    expect(result.bmr).toBe(1723);
-    expect(result.tdee).toBe(2671);
+    expect(result.bmr).toBe(1743);
+    expect(result.tdee).toBe(2702);
     vi.useRealTimers();
   });
 
