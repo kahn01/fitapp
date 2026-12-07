@@ -33,7 +33,17 @@ export function nutrientToCanonical(value: number, unit: string, targetUnit: str
   return value;
 }
 
-export function calculateNutrientTargets(gender: "male" | "female" | null | undefined) {
-  if (!gender) return null;
-  return Object.fromEntries(nutrientKeys.map(key => [key, nutrientInfo[key][gender]])) as Record<NutrientKey, number>;
+export function calculateNutrientTargets(gender: "male" | "female" | null | undefined, age = 25) {
+  if (!gender || age < 14 || age > 100) return null;
+  const targets = Object.fromEntries(nutrientKeys.map(key => [key, nutrientInfo[key][gender]])) as Record<NutrientKey, number>;
+  if (age < 19) {
+    Object.assign(targets, gender === "male"
+      ? { vitamin_c: 75, vitamin_b1: 1.2, vitamin_b2: 1.3, vitamin_b6: 1.3, calcium: 1300, iron: 11, magnesium: 410, potassium: 3000, zinc: 11 }
+      : { vitamin_c: 65, vitamin_b1: 1, vitamin_b2: 1, vitamin_b6: 1.2, calcium: 1300, iron: 15, magnesium: 360, potassium: 2300, zinc: 9 });
+  } else if (age >= 51) {
+    Object.assign(targets, gender === "male"
+      ? { vitamin_b6: 1.7, magnesium: 420 }
+      : { vitamin_b6: 1.5, magnesium: 320, calcium: age >= 51 ? 1200 : 1000, iron: 8 });
+  }
+  return targets;
 }
