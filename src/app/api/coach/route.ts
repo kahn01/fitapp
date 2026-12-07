@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 export async function POST(request: Request) {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return NextResponse.json({ error: "AI koçu için sunucu tarafında OPENAI_API_KEY tanımlanmalı." }, { status: 503 });
   try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !anonKey) return NextResponse.json({ error: "Kimlik doğrulama yapılandırılmamış." }, { status: 503 });
+    const cookieStore = await cookies();
+    const supabase = createServerClient(url, anonKey, { cookies: { getAll: () => cookieStore.getAll(), setAll: values => { try { values.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); } catch {} } } });
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return NextResponse.json({ error: "AI koçunu kullanmak için giriş yapmalısın." }, { status: 401 });
+    const key = process.env.OPENAI_API_KEY;
+    if (!key) return NextResponse.json({ error: "AI koçu için sunucu tarafında OPENAI_API_KEY tanımlanmalı." }, { status: 503 });
     const body = await request.json() as { messages?: ChatMessage[]; image?: string };
     const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
     if (!messages.length || messages.some(m => !["user", "assistant"].includes(m.role) || typeof m.content !== "string" || m.content.length > 4000)) {
