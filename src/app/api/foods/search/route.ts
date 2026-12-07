@@ -61,22 +61,22 @@ function extractHits(payload: Record<string, unknown>): OffProduct[] {
 
 async function searchByText(q: string): Promise<OffProduct[]> {
   const headers = {
-    "Content-Type": "application/json",
-    "User-Agent": "FitApp/0.2 (nutrition tracking app)",
+    "User-Agent": "FitApp/0.3 (https://fitapp-kahn01s-projects.vercel.app)",
   };
 
   // Search-a-licious is the current full-text search service.
   try {
-    const response = await fetch("https://search.openfoodfacts.org/search", {
-      method: "POST",
+    const params = new URLSearchParams({
+      q,
+      page: "1",
+      page_size: "12",
+      langs: "tr,en",
+      fields: SEARCH_FIELDS.join(","),
+    });
+    const response = await fetch(`https://search.openfoodfacts.org/search?${params.toString()}`, {
+      method: "GET",
       headers,
-      body: JSON.stringify({
-        q,
-        page: 1,
-        page_size: 12,
-        langs: ["tr", "en"],
-        fields: SEARCH_FIELDS,
-      }),
+      cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
     if (response.ok) {
@@ -84,11 +84,14 @@ async function searchByText(q: string): Promise<OffProduct[]> {
       if (typeof payload === "object" && payload !== null) {
         const products = extractHits(payload as Record<string, unknown>)
           .filter((item) => Boolean(item.product_name) && Boolean(item.code));
-        return products;
+        if (products.length > 0) return products;
+        console.warn("[foods/search] Search-a-licious returned zero usable products; trying legacy search");
+      } else {
+        console.warn("[foods/search] Search-a-licious returned an invalid payload; trying legacy search");
       }
-      throw new Error("Search-a-licious returned an invalid response");
+    } else {
+      console.error("[foods/search] Search-a-licious HTTP", response.status);
     }
-    console.error("[foods/search] Search-a-licious HTTP", response.status);
   } catch (error) {
     console.error("[foods/search] Search-a-licious failed", error);
   }
