@@ -15,7 +15,7 @@ Service role anahtarı tarayıcıya gönderilmemelidir.
 
 ## Auth
 
-Supabase Authentication > URL Configuration alanında Site URL olarak Vercel alan adını tanımla. Redirect URL listesine production ve preview alan adlarını ekle. E-posta doğrulaması açık ise kayıt sonrası kullanıcı gelen doğrulama bağlantısına tıklamalıdır.
+Supabase Authentication > URL Configuration alanında Site URL olarak `https://fitapp-kahn01s-projects.vercel.app` tanımlanmalı. Redirect URL allow listesine `https://fitapp-kahn01s-projects.vercel.app/auth/callback` eklenmeli. E-posta doğrulaması açık ise kayıt sonrası kullanıcı gelen doğrulama bağlantısına tıklamalıdır. E-posta şablonunda `{{ .ConfirmationURL }}` kullanılmalıdır.
 
 ## Profil hesaplama
 
