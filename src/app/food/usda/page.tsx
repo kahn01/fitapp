@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Database, LoaderCircle, Search, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { readLogDate, toLocalDate } from "@/lib/dates";
 
 type Food = {
   code:string; name:string; brand:string; source:"usda"; dataType:string;
@@ -55,7 +56,7 @@ export default function USDAFoodPage(){
     ]));
     const sb=createClient();
     if(!sb){setSaving(false);return;}
-    const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const localDate=readLogDate();
     const {error:dbError}=await sb.from("food_logs").insert({
       user_id:userId,logged_at:localDate,food_name:selected.name,brand:selected.brand||null,
       meal_type:meal,serving_size:qty,serving_unit:"g",source:"usda",external_id:selected.code,
@@ -65,7 +66,7 @@ export default function USDAFoodPage(){
     });
     setSaving(false);
     if(dbError){setError("Kayıt eklenemedi: "+dbError.message);return;}
-    router.push("/");router.refresh();
+    router.push(localDate===toLocalDate(new Date())?"/":"/?date="+localDate);router.refresh();
   }
   const factor=Number(amount)>0?Number(amount)/100:0;
   const fmt=(n:number)=>Math.round(n*factor*10)/10;
