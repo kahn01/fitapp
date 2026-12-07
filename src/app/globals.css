@@ -42,3 +42,7 @@ button:active:not(:disabled), a.primary-btn:active, a.secondary-btn:active { tra
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.food-result { animation: food-result-in .28s ease both; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+.food-result:hover { transform: translateY(-2px); background: rgba(103,232,249,.055); }
+@keyframes food-result-in { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }

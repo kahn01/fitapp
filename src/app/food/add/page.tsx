@@ -276,9 +276,9 @@ export default function AddFoodPage() {
           </form>
           <p className="mt-2 text-[11px] leading-4 text-slate-500">Ürün verileri topluluk katkılıdır. Etiketle uyuşmayan değerleri kaydetmeden önce kontrol et. En az 2 karakter yazınca öneriler otomatik gelir. Sonuçlar Open Food Facts veritabanından canlı aranır.</p>
           {searchError&&<p className="mt-3 text-xs text-amber-200">{searchError}</p>}
-          {products.length>0&&<div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{products.map(p=><button type="button" key={p.code} onClick={()=>chooseProduct(p)} className="flex w-full items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.035] p-3 text-left hover:border-cyan-200/30">
+          {products.length>0&&<div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{products.map(p=><button type="button" key={p.code} onClick={()=>chooseProduct(p)} className="food-result flex w-full items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.035] p-3 text-left hover:border-cyan-200/30">
             {p.image?<img src={p.image} alt="" className="h-12 w-12 rounded-lg object-contain bg-white"/>:<div className="grid h-12 w-12 place-items-center rounded-lg bg-white/[.06]"><Moon size={18}/></div>}
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-100">{p.name}</span><span className="block truncate text-xs text-slate-500">{p.brand||"Marka belirtilmemiş"} · {p.code}</span></span><span className="text-xs text-cyan-200">Seç</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-100">{p.name}</span><span className="block truncate text-xs text-slate-500">{p.brand||"Marka belirtilmemiş"} · {p.code}</span></span><span className="rounded-full border border-cyan-200/15 bg-cyan-200/[.07] px-2.5 py-1 text-[10px] font-medium tracking-wide text-cyan-100">{p.source==="usda"?"USDA":"OFF"}</span>
           </button>)}</div>}
           {selected&&<div className="mt-3 flex items-center justify-between rounded-xl border border-cyan-200/20 bg-cyan-200/[.05] p-3 text-xs"><span className="text-cyan-100">Seçildi: {selected.name}</span><button type="button" onClick={()=>{setSelected(null);setName("");}} className="text-slate-400"><X size={16}/></button></div>}
         </div>
