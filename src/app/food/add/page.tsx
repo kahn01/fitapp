@@ -43,6 +43,44 @@ export default function AddFoodPage() {
     });
   },[router]);
 
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) {
+      setProducts([]);
+      setSearchError("");
+      setSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      setSearchError("");
+      try {
+        const params = new URLSearchParams({ q: term });
+        const response = await fetch("/api/foods/search?" + params.toString(), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Arama başarısız.");
+        setProducts(data.products || []);
+        setSearchError(data.products?.length ? "" : "Eşleşen ürün bulunamadı. Manuel kayıt yapabilirsin.");
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setProducts([]);
+        setSearchError(err instanceof Error ? err.message : "Ürün önerileri alınamadı.");
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
   async function searchProducts(e:React.FormEvent, byBarcode=false) {
     e.preventDefault();
     const term = byBarcode ? barcode.trim() : query.trim();
@@ -118,14 +156,14 @@ export default function AddFoodPage() {
         <div className="mb-6 rounded-2xl border border-white/[.08] bg-white/[.025] p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Search size={16} className="text-cyan-200"/> Open Food Facts ürün arama</div>
           <form onSubmit={e=>searchProducts(e)} className="flex gap-2">
-            <input className="field min-w-0 flex-1" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ürün adı veya marka"/>
+            <input className="field min-w-0 flex-1" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ürün adı veya marka" autoComplete="off"/>
             <button disabled={searching||!query.trim()} className="secondary-btn px-4 disabled:opacity-50">{searching?<LoaderCircle className="animate-spin" size={17}/>:<Search size={17}/>}</button>
           </form>
           <form onSubmit={e=>searchProducts(e,true)} className="mt-2 flex gap-2">
             <input className="field min-w-0 flex-1" inputMode="numeric" value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="Barkod numarası"/>
             <button disabled={searching||!barcode.trim()} className="secondary-btn px-4 disabled:opacity-50"><Barcode size={17}/></button>
           </form>
-          <p className="mt-2 text-[11px] leading-4 text-slate-500">Ürün verileri topluluk katkılıdır. Etiketle uyuşmayan değerleri kaydetmeden önce kontrol et. Arama, her tuşta değil gönderdiğinde çalışır.</p>
+          <p className="mt-2 text-[11px] leading-4 text-slate-500">Ürün verileri topluluk katkılıdır. Etiketle uyuşmayan değerleri kaydetmeden önce kontrol et. En az 2 karakter yazınca öneriler otomatik gelir. Sonuçlar Open Food Facts veritabanından canlı aranır.</p>
           {searchError&&<p className="mt-3 text-xs text-amber-200">{searchError}</p>}
           {products.length>0&&<div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{products.map(p=><button type="button" key={p.code} onClick={()=>chooseProduct(p)} className="flex w-full items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.035] p-3 text-left hover:border-cyan-200/30">
             {p.image?<img src={p.image} alt="" className="h-12 w-12 rounded-lg object-contain bg-white"/>:<div className="grid h-12 w-12 place-items-center rounded-lg bg-white/[.06]"><Moon size={18}/></div>}
