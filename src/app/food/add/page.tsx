@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X, Star, Camera, CameraOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
 type Product = {
@@ -41,7 +42,6 @@ export default function AddFoodPage() {
   const [scanning,setScanning] = useState(false);
   const [scanError,setScanError] = useState("");
   const videoRef = useRef<HTMLVideoElement|null>(null);
-  const streamRef = useRef<MediaStream|null>(null);
 
   useEffect(() => {
     const sb = createClient();
@@ -57,29 +57,27 @@ export default function AddFoodPage() {
 
   useEffect(()=>{
     if(!scanning)return;
-    let cancelled=false;let frame=0;
-    const stop=()=>{if(streamRef.current){streamRef.current.getTracks().forEach(track=>track.stop());streamRef.current=null;}};
+    let active=true;
+    let controls:{stop:()=>void}|undefined;
+    const reader=new BrowserMultiFormatReader();
     async function start(){
       try{
-        const Detector=(window as unknown as {BarcodeDetector?:new(options:{formats:string[]})=>{detect:(source:HTMLVideoElement)=>Promise<Array<{rawValue:string}>>}}).BarcodeDetector;
-        if(!Detector){setScanError("Bu tarayıcı kameradan barkod okumayı desteklemiyor. Barkod numarasını elle girebilirsin.");setScanning(false);return;}
-        if(!navigator.mediaDevices?.getUserMedia){setScanError("Kamera erişimi kullanılamıyor. HTTPS ve kamera iznini kontrol et.");setScanning(false);return;}
-        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-        if(cancelled){stream.getTracks().forEach(track=>track.stop());return;}
-        streamRef.current=stream;
         const video=videoRef.current;if(!video)return;
-        video.srcObject=stream;await video.play();
-        const detector=new Detector({formats:["ean_13","ean_8","upc_a","upc_e","code_128"]});
-        const scan=async()=>{
-          if(cancelled||!videoRef.current||videoRef.current.readyState<2)return;
-          try{const codes=await detector.detect(videoRef.current);if(codes[0]?.rawValue){const value=codes[0].rawValue;setBarcode(value);setScanning(false);setScanError("");const response=await fetch("/api/foods/search?"+new URLSearchParams({barcode:value}));const data=await response.json();if(response.ok&&data.products?.length)chooseProduct(data.products[0]);else setSearchError("Barkod bulundu ancak ürün veritabanında eşleşme yok. Ürün adını arat veya manuel ekle.");return;}}catch{}
-          if(!cancelled)frame=requestAnimationFrame(scan);
-        };
-        frame=requestAnimationFrame(scan);
-      }catch(e){setScanError(e instanceof Error?e.message:"Kamera açılamadı. Kamera iznini kontrol et.");setScanning(false);stop();}
+        controls=await reader.decodeFromVideoDevice(undefined,video,async(result)=>{
+          if(!result||!active)return;
+          const value=result.getText();
+          active=false;controls?.stop();setBarcode(value);setScanning(false);setScanError("");
+          try{
+            const response=await fetch("/api/foods/search?"+new URLSearchParams({barcode:value}));
+            const data=await response.json();
+            if(response.ok&&data.products?.length)chooseProduct(data.products[0]);
+            else setSearchError("Barkod okundu ancak ürün veritabanında eşleşme yok. Ürün adını arat veya manuel ekle.");
+          }catch{setSearchError("Barkod okundu ancak ürün sorgulanamadı. Numarayı kullanarak tekrar dene.");}
+        });
+      }catch(e){setScanError(e instanceof Error?e.message:"Kamera açılamadı. Kamera iznini kontrol et.");setScanning(false);}
     }
     start();
-    return()=>{cancelled=true;cancelAnimationFrame(frame);stop();};
+    return()=>{active=false;controls?.stop();reader.reset();};
   },[scanning]);
 
   useEffect(() => {
