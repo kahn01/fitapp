@@ -11,7 +11,7 @@
   "dependencies": {
     "@supabase/ssr": "0.7.0",
     "@supabase/supabase-js": "2.57.4",
-    "framer-motion": "12.23.24",
+    "framer-motion": "14.14.0",
     "lucide-react": "0.468.0",
     "next": "15.5.9",
     "react": "19.1.0",
@@ -29,9 +29,5 @@
     "eslint-config-next": "15.5.9",
     "tailwindcss": "4.1.13",
     "typescript": "5.9.2"
-  },
-  "overrides": {
-    "motion-dom": "12.40.0",
-    "motion-utils": "12.40.0"
   }
 }
