@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, Flame, GlassWater, HeartPulse, LogOut, Moon, Plus, Settings2, Sparkles, Target, Utensils, Trash2 } from "lucide-react";
+import { Activity, ArrowRight, ChevronLeft, ChevronRight, Pencil, Flame, GlassWater, HeartPulse, LogOut, Moon, Plus, Settings2, Sparkles, Target, Utensils, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { getGoalDetails, goalLabels, type GoalType } from "@/lib/calculations";
 import Link from "next/link";
+import { readLogDate, shiftDate, toLocalDate } from "@/lib/dates";
 
 type Profile = { full_name?: string | null; calorie_goal?: number | null; tdee?: number | null; bmr?: number | null; goal_type?: GoalType | null; weight_kg?: number | null; protein_goal_g?:number|null; carbs_goal_g?:number|null; fat_goal_g?:number|null };
 type MealLog = { id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; created_at:string };
@@ -28,32 +29,45 @@ export default function Home() {
   const [macroEdited,setMacroEdited] = useState(false);
   const [todayLabel,setTodayLabel] = useState("");
   const [notice,setNotice] = useState("");
+  const [selectedDate,setSelectedDate] = useState("");
+  const [reloadKey,setReloadKey] = useState(0);
+  const [editingMeal,setEditingMeal] = useState<MealLog|null>(null);
+  const [editAmount,setEditAmount] = useState("");
+  const [editMealType,setEditMealType] = useState("breakfast");
+  const [savingEdit,setSavingEdit] = useState(false);
   useEffect(() => {
     setConfigured(isSupabaseConfigured());
-    const now = new Date();
-    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
-    setTodayLabel(now.toLocaleDateString("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}));
+    setSelectedDate(readLogDate());
+  },[]);
+  useEffect(() => {
+    if (!selectedDate) return;
+    let alive = true;
+    setTodayLabel(new Date(selectedDate+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}));
     const supabase = createClient();
     if (!supabase) return;
     supabase.auth.getUser().then(async ({data}) => {
-      if (!data.user) return;
+      if (!data.user || !alive) return;
       setSignedIn(true);
       const [{data: row},{data: logs,error:logsError},{data: waterLogs},{data: meals}] = await Promise.all([
         supabase.from("profiles").select("full_name,calorie_goal,tdee,bmr,goal_type,weight_kg,protein_goal_g,carbs_goal_g,fat_goal_g").eq("id",data.user.id).maybeSingle(),
-        supabase.from("food_logs").select("calories,protein,carbs,fat").eq("user_id",data.user.id).eq("logged_at",localDate),
-        supabase.from("water_logs").select("amount_ml").eq("user_id",data.user.id).eq("logged_at",localDate),
-        supabase.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,created_at").eq("user_id",data.user.id).eq("logged_at",localDate).order("created_at",{ascending:false}).limit(12)
+        supabase.from("food_logs").select("calories,protein,carbs,fat").eq("user_id",data.user.id).eq("logged_at",selectedDate),
+        supabase.from("water_logs").select("amount_ml").eq("user_id",data.user.id).eq("logged_at",selectedDate),
+        supabase.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,created_at").eq("user_id",data.user.id).eq("logged_at",selectedDate).order("created_at",{ascending:false}).limit(30)
       ]);
-      if (meals) setMealLogs(meals as MealLog[]);
+      if (!alive) return;
+      setMealLogs((meals ?? []) as MealLog[]);
       if (row) { setProfile(row); const kcal=row.calorie_goal??2000;const p=row.protein_goal_g??Math.round((row.weight_kg??72)*1.6);const f=row.fat_goal_g??Math.round(kcal*.25/9);const c=row.carbs_goal_g??Math.max(0,Math.round((kcal-p*4-f*9)/4));setGoal(kcal);setGoalProtein(p);setGoalCarbs(c);setGoalFat(f); }
-      if (waterLogs) setWater(Math.floor(waterLogs.reduce((sum,item)=>sum+Number(item.amount_ml||0),0)/250));
-      if (!logsError && logs) {
-        const totals = logs.reduce((sum,item)=>({calories:sum.calories+Number(item.calories||0),protein:sum.protein+Number(item.protein||0),carbs:sum.carbs+Number(item.carbs||0),fat:sum.fat+Number(item.fat||0)}),{calories:0,protein:0,carbs:0,fat:0});
+      setWater(Math.floor((waterLogs ?? []).reduce((sum,item)=>sum+Number(item.amount_ml||0),0)/250));
+      if (!logsError) {
+        const totals = (logs ?? []).reduce((sum,item)=>({calories:sum.calories+Number(item.calories||0),protein:sum.protein+Number(item.protein||0),carbs:sum.carbs+Number(item.carbs||0),fat:sum.fat+Number(item.fat||0)}),{calories:0,protein:0,carbs:0,fat:0});
         setCalories(Math.round(totals.calories));
         setMacros({protein:Math.round(totals.protein),carbs:Math.round(totals.carbs),fat:Math.round(totals.fat)});
       }
-    });
-  },[]);
+    }).catch(() => { if (alive) setNotice("Günlük veriler yüklenemedi. Bağlantını kontrol et."); });
+    return () => { alive = false; };
+  },[selectedDate,reloadKey]);
+  const isToday = !selectedDate || selectedDate === toLocalDate(new Date());
+  const addLink = isToday ? "/food/add" : "/food/add?date="+selectedDate;
   const target = profile.calorie_goal ?? goal;
   const remaining = Math.max(0,target-calories);
   const pct = Math.min(100,Math.round(calories/Math.max(1,target)*100));
@@ -84,10 +98,40 @@ export default function Home() {
     if(removed){setCalories(v=>Math.max(0,Math.round(v-Number(removed.calories||0))));setMacros(v=>({protein:Math.max(0,Math.round(v.protein-Number(removed.protein||0))),carbs:Math.max(0,Math.round(v.carbs-Number(removed.carbs||0))),fat:Math.max(0,Math.round(v.fat-Number(removed.fat||0)))}));}
     setDeletingMeal(null);setNotice("Öğün kaydı silindi.");
   }
+  function openEdit(item:MealLog){setEditingMeal(item);setEditAmount(String(item.serving_size));setEditMealType(item.meal_type);}
+  async function saveEdit(){
+    if(!editingMeal||savingEdit)return;
+    const qty=Number(editAmount);
+    if(!Number.isFinite(qty)||qty<=0||qty>5000){setNotice("Miktar 0 ile 5000 arasında olmalı.");return;}
+    const supabase=createClient();if(!supabase)return;
+    setSavingEdit(true);
+    try {
+      const {data:userData,error:userError}=await supabase.auth.getUser();
+      if(userError||!userData.user){setNotice("Düzenlemek için giriş yap.");return;}
+      const {data:row,error:readError}=await supabase.from("food_logs").select("serving_size,calories,protein,carbs,fat,fiber,sugar,vitamins").eq("id",editingMeal.id).eq("user_id",userData.user.id).maybeSingle();
+      if(readError||!row){setNotice("Kayıt okunamadı.");return;}
+      const oldSize=Number(row.serving_size);
+      if(!Number.isFinite(oldSize)||oldSize<=0){setNotice("Bu kaydın porsiyonu hesaplanamadı. Silip yeniden ekle.");return;}
+      const factor=qty/oldSize;
+      const scale=(v:unknown)=>Math.round(Number(v??0)*factor*10)/10;
+      const scaleOptional=(v:unknown)=>v===null||v===undefined?null:scale(v);
+      const vitamins=row.vitamins&&typeof row.vitamins==="object"&&!Array.isArray(row.vitamins)?Object.fromEntries(Object.entries(row.vitamins as Record<string,{value?:unknown;unit?:unknown}>).map(([key,n])=>[key,{...n,value:Math.round(Number(n?.value??0)*factor*1000)/1000}])):row.vitamins??{};
+      const {data:updated,error}=await supabase.from("food_logs").update({
+        meal_type:editMealType,serving_size:qty,calories:scale(row.calories),protein:scale(row.protein),carbs:scale(row.carbs),fat:scale(row.fat),fiber:scaleOptional(row.fiber),sugar:scaleOptional(row.sugar),vitamins
+      }).eq("id",editingMeal.id).eq("user_id",userData.user.id).select("id");
+      if(error){setNotice("Öğün güncellenemedi: "+error.message);return;}
+      if(!updated||updated.length===0){setNotice("Güncelleme izni yok. food_logs UPDATE RLS politikasını kontrol et.");return;}
+      setEditingMeal(null);setReloadKey(k=>k+1);setNotice("Öğün güncellendi.");
+    } catch {
+      setNotice("Öğün güncellenirken beklenmeyen bir hata oluştu.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
   async function addWater(){
     const supabase=createClient();if(!supabase)return;
     const {data}=await supabase.auth.getUser();if(!data.user){setNotice("Su kaydetmek için giriş yap.");return;}
-    const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const localDate=selectedDate||toLocalDate(new Date());
     const {error}=await supabase.from("water_logs").insert({user_id:data.user.id,logged_at:localDate,amount_ml:250});
     if(error){setNotice("Su kaydedilemedi: "+error.message);return;}
     setWater(v=>v+1);setNotice("250 ml su eklendi.");
@@ -95,7 +139,7 @@ export default function Home() {
   async function removeWater(){
     const supabase=createClient();if(!supabase||water<=0)return;
     const {data}=await supabase.auth.getUser();if(!data.user)return;
-    const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const localDate=selectedDate||toLocalDate(new Date());
     const {data:latest}=await supabase.from("water_logs").select("id").eq("user_id",data.user.id).eq("logged_at",localDate).order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(!latest)return;
     const {error}=await supabase.from("water_logs").delete().eq("id",latest.id);
@@ -112,15 +156,15 @@ export default function Home() {
       </header>
       {!configured && <div className="mb-5 rounded-2xl border border-amber-300/20 bg-amber-300/[.06] px-4 py-3 text-xs leading-5 text-amber-100/80">Önizleme modu: Supabase anahtarları henüz bağlanmadı. Arayüzü deneyebilirsin; hesap ve verilerin kalıcı kaydı için bağlantı yapılandırılmalı.</div>}
       <section className="mb-8 mt-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-        <div><div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[.22em] text-cyan-200/70"><Sparkles size={14}/> {todayLabel || "Günlük görünüm"}</div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Merhaba, {profile.full_name?.split(" ")[0] || "bugün"}.</h1><p className="mt-2 text-sm text-slate-400">Küçük seçimler, sürdürülebilir sonuçlar.</p></div>
+        <div><div className="mb-3 flex flex-wrap items-center gap-2"><button type="button" aria-label="Önceki gün" onClick={()=>setSelectedDate(d=>shiftDate(d||toLocalDate(new Date()),-1))} className="secondary-btn p-2"><ChevronLeft size={16}/></button><div className="flex items-center gap-2 text-xs uppercase tracking-[.22em] text-cyan-200/70"><Sparkles size={14}/> {todayLabel || "Günlük görünüm"}</div><button type="button" aria-label="Sonraki gün" disabled={isToday} onClick={()=>setSelectedDate(d=>shiftDate(d,1))} className="secondary-btn p-2 disabled:opacity-30"><ChevronRight size={16}/></button>{!isToday&&<button type="button" onClick={()=>setSelectedDate(toLocalDate(new Date()))} className="secondary-btn px-3 py-1.5 text-xs">Bugüne dön</button>}</div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Merhaba, {profile.full_name?.split(" ")[0] || "bugün"}.</h1><p className="mt-2 text-sm text-slate-400">Küçük seçimler, sürdürülebilir sonuçlar.</p></div>
         <div className="flex flex-wrap gap-2"><Link href="/insights" className="secondary-btn flex items-center gap-2 text-sm"><Activity size={16}/> Haftalık analiz</Link><button onClick={()=>setShowGoal(true)} className="secondary-btn flex w-fit items-center gap-2 text-sm"><Settings2 size={16}/> Kalori hedefini düzenle</button></div>
       </section>
       <div className="grid gap-4 lg:grid-cols-[1.35fr_.85fr]">
         <motion.section initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} className="glass glow rounded-[28px] p-5 sm:p-7">
-          <div className="flex items-center justify-between"><div><p className="text-sm text-slate-400">Bugünkü kalori</p><p className="mt-1 text-3xl font-semibold">{calories.toLocaleString("tr-TR")} <span className="text-sm font-normal text-slate-500">/ {target.toLocaleString("tr-TR")} kcal</span></p></div><div className="rounded-2xl bg-cyan-300/10 p-3 text-cyan-200"><Flame size={22}/></div></div>
+          <div className="flex items-center justify-between"><div><p className="text-sm text-slate-400">{isToday?"Bugünkü kalori":"Günün kalorisi"}</p><p className="mt-1 text-3xl font-semibold">{calories.toLocaleString("tr-TR")} <span className="text-sm font-normal text-slate-500">/ {target.toLocaleString("tr-TR")} kcal</span></p></div><div className="rounded-2xl bg-cyan-300/10 p-3 text-cyan-200"><Flame size={22}/></div></div>
           <div className="my-6 h-3 overflow-hidden rounded-full bg-white/[.07]"><motion.div initial={{width:0}} animate={{width:pct+"%"}} transition={{duration:.8,ease:"easeOut"}} className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-violet-400"/></div>
           <div className="flex flex-wrap items-end justify-between gap-4"><div><div className="text-3xl font-semibold text-cyan-100">{remaining.toLocaleString("tr-TR")}</div><div className="mt-1 text-xs text-slate-500">kcal kalan</div></div><div className="text-right"><div className="text-sm font-medium text-slate-200">%{pct}</div><div className="text-xs text-slate-500">hedefin tamamlandı</div></div></div>
-          <div className="mt-6 flex flex-wrap items-center gap-2"><Link href="/food/add" className="primary-btn flex items-center gap-2 text-sm"><Plus size={16}/> Öğün ekle</Link></div>
+          <div className="mt-6 flex flex-wrap items-center gap-2"><Link href={addLink} className="primary-btn flex items-center gap-2 text-sm"><Plus size={16}/> Öğün ekle</Link></div>
         </motion.section>
         <motion.section initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{delay:.08}} className="glass rounded-[28px] p-5 sm:p-7">
           <div className="flex items-center justify-between"><div><p className="text-sm text-slate-400">Günlük hedef türü</p><h2 className="mt-1 text-2xl font-semibold">{goalLabels[profile.goal_type ?? goalInfo.goalType]}</h2></div><Target className="text-violet-200" size={24}/></div>
@@ -134,8 +178,8 @@ export default function Home() {
         <section className="glass rounded-[24px] p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Su takibi</h2><GlassWater className="text-cyan-200" size={20}/></div><p className="text-3xl font-semibold">{water}<span className="ml-1 text-sm font-normal text-slate-500">/ 8 bardak</span></p><p className="mt-1 text-xs text-slate-500">{(water*250).toLocaleString("tr-TR")} ml · 1 bardak = 250 ml</p><div className="my-4 grid grid-cols-8 gap-1">{Array.from({length:8},(_,i)=><div key={i} className={"h-8 rounded-md "+(i<water?"bg-cyan-300/70":"bg-white/[.07]")}/>)}</div><div className="flex gap-2"><button className="secondary-btn flex-1 text-xs" onClick={removeWater} disabled={!signedIn||water===0}>Geri al</button><button className="primary-btn flex-1 text-xs" onClick={addWater} disabled={!signedIn}>+ 250 ml su</button></div></section>
       </div>
       <section className="glass mt-5 rounded-[24px] p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="font-semibold">Bugünkü öğünlerin</h2><p className="mt-1 text-xs text-slate-500">Son eklenen 12 kayıt · Yanlış girişi buradan silebilirsin</p></div><Link href="/food/add" className="secondary-btn flex items-center gap-2 text-xs"><Plus size={14}/> Ekle</Link></div>
-        {!signedIn?<p className="rounded-xl bg-white/[.035] p-4 text-sm text-slate-500">Öğün geçmişini görmek için giriş yap.</p>:mealLogs.length===0?<div className="rounded-xl border border-dashed border-white/10 p-6 text-center"><Utensils className="mx-auto mb-2 text-slate-500" size={22}/><p className="text-sm text-slate-300">Bugün henüz öğün kaydetmedin.</p><p className="mt-1 text-xs text-slate-500">İlk öğününü ekle, günlük özetin otomatik oluşsun.</p><Link href="/food/add" className="primary-btn mt-4 inline-flex items-center gap-2 text-xs"><Plus size={14}/> İlk öğünü ekle</Link></div>:<div className="divide-y divide-white/[.06]">{mealLogs.map(item=><div key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Utensils size={17}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-100">{item.food_name}</p><p className="mt-1 text-[11px] text-slate-500">{({breakfast:"Kahvaltı",lunch:"Öğle",dinner:"Akşam",snack:"Atıştırmalık"} as Record<string,string>)[item.meal_type]||"Öğün"} · {item.serving_size} {item.serving_unit} · {new Date(item.created_at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</p></div><div className="text-right"><p className="text-sm font-semibold tabular-nums">{Math.round(Number(item.calories)||0)} <span className="text-[10px] font-normal text-slate-500">kcal</span></p><p className="text-[10px] text-slate-500">P {Math.round(Number(item.protein)||0)}g</p></div><button type="button" aria-label={item.food_name+" kaydını sil"} disabled={deletingMeal===item.id} onClick={()=>deleteMeal(item.id)} className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300 disabled:opacity-40"><Trash2 size={15}/></button></div>)}</div>}
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="font-semibold">{isToday?"Bugünkü öğünlerin":"Bu günün öğünleri"}</h2><p className="mt-1 text-xs text-slate-500">Son eklenen 30 kayıt · Miktarı düzenleyebilir veya silebilirsin</p></div><Link href={addLink} className="secondary-btn flex items-center gap-2 text-xs"><Plus size={14}/> Ekle</Link></div>
+        {!signedIn?<p className="rounded-xl bg-white/[.035] p-4 text-sm text-slate-500">Öğün geçmişini görmek için giriş yap.</p>:mealLogs.length===0?<div className="rounded-xl border border-dashed border-white/10 p-6 text-center"><Utensils className="mx-auto mb-2 text-slate-500" size={22}/><p className="text-sm text-slate-300">{isToday?"Bugün henüz öğün kaydetmedin.":"Bu gün için öğün kaydı yok."}</p><p className="mt-1 text-xs text-slate-500">İlk öğününü ekle, günlük özetin otomatik oluşsun.</p><Link href={addLink} className="primary-btn mt-4 inline-flex items-center gap-2 text-xs"><Plus size={14}/> İlk öğünü ekle</Link></div>:<div className="divide-y divide-white/[.06]">{mealLogs.map(item=><div key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Utensils size={17}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-100">{item.food_name}</p><p className="mt-1 text-[11px] text-slate-500">{({breakfast:"Kahvaltı",lunch:"Öğle",dinner:"Akşam",snack:"Atıştırmalık"} as Record<string,string>)[item.meal_type]||"Öğün"} · {item.serving_size} {item.serving_unit} · {new Date(item.created_at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</p></div><div className="text-right"><p className="text-sm font-semibold tabular-nums">{Math.round(Number(item.calories)||0)} <span className="text-[10px] font-normal text-slate-500">kcal</span></p><p className="text-[10px] text-slate-500">P {Math.round(Number(item.protein)||0)}g</p></div><button type="button" aria-label={item.food_name+" kaydını düzenle"} onClick={()=>openEdit(item)} className="rounded-lg p-2 text-slate-500 transition hover:bg-cyan-300/10 hover:text-cyan-200"><Pencil size={15}/></button><button type="button" aria-label={item.food_name+" kaydını sil"} disabled={deletingMeal===item.id} onClick={()=>deleteMeal(item.id)} className="rounded-lg p-2 text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-300 disabled:opacity-40"><Trash2 size={15}/></button></div>)}</div>}
       </section>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <section className="glass rounded-[24px] p-5"><div className="flex items-center gap-3"><div className="rounded-xl bg-emerald-300/10 p-2 text-emerald-200"><HeartPulse size={18}/></div><div><h2 className="font-semibold">Vitamin & mineral takibi</h2><p className="text-xs text-slate-500">14 vitamin ve mineral için günlük alım yüzdeleri.</p></div></div><Link href="/insights" className="secondary-btn mt-4 flex w-full items-center justify-between text-sm">Mikro besinleri ve haftalık grafikleri aç <ArrowRight size={16}/></Link></section>
@@ -144,6 +188,6 @@ export default function Home() {
       <footer className="flex flex-col items-center justify-between gap-2 py-9 text-[11px] text-slate-600 sm:flex-row"><span>FitApp · Soft Lunar Glass</span><span>Verilerin kontrolü sende. İlerlemen sana ait.</span></footer>
     </div>
     <AnimatePresence>{showGoal&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" onClick={()=>setShowGoal(false)}><motion.div initial={{y:18,scale:.97}} animate={{y:0,scale:1}} exit={{y:12,scale:.98}} onClick={e=>e.stopPropagation()} className="glass w-full max-w-md rounded-[26px] p-6"><div className="mb-5 flex items-center justify-between"><div><h2 className="text-xl font-semibold">Kalori hedefi</h2><p className="mt-1 text-xs text-slate-500">Bakım kalorisi: {profile.tdee??2650} kcal</p></div><button onClick={()=>setShowGoal(false)} className="text-slate-400">✕</button></div><label className="mb-2 block text-sm text-slate-300">Günlük hedef (kcal)</label><input className="field" type="number" min="1000" max="6000" value={goal} onChange={e=>{const next=Number(e.target.value);setGoal(next);if(!macroEdited&&next>0){const p=Math.round((profile.weight_kg??72)*1.6);const f=Math.round(next*.25/9);setGoalProtein(p);setGoalFat(f);setGoalCarbs(Math.max(0,Math.round((next-p*4-f*9)/4)));}}}/><div className="mt-4"><p className="mb-2 text-xs text-slate-400">Makro hedefleri (gram / gün)</p><div className="grid grid-cols-3 gap-2"><label className="text-xs text-slate-500">Protein<input className="field mt-1" type="number" min="1" value={goalProtein} onChange={e=>{setMacroEdited(true);setGoalProtein(Number(e.target.value));}}/></label><label className="text-xs text-slate-500">Karbonhidrat<input className="field mt-1" type="number" min="0" value={goalCarbs} onChange={e=>{setMacroEdited(true);setGoalCarbs(Number(e.target.value));}}/></label><label className="text-xs text-slate-500">Yağ<input className="field mt-1" type="number" min="1" value={goalFat} onChange={e=>{setMacroEdited(true);setGoalFat(Number(e.target.value));}}/></label></div><p className="mt-2 text-[11px] text-slate-500">Makrolardan hesaplanan enerji: {macroKcal.toLocaleString("tr-TR")} kcal</p></div><div className="mt-4 rounded-xl bg-white/[.04] p-3 text-sm"><span className="text-slate-400">Hedef türü: </span><span className="text-cyan-200">{goalLabels[goalInfo.goalType]}</span><span className="float-right text-slate-400">{goalInfo.percentage>0?"+":""}{goalInfo.percentage}%</span></div><button onClick={saveGoal} className="primary-btn mt-5 w-full">Hedefi kaydet</button></motion.div></motion.div>}</AnimatePresence>
-    <AnimatePresence>{notice&&<motion.div initial={{opacity:0,y:15}} animate={{opacity:1,y:0}} exit={{opacity:0}} className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-cyan-200/20 bg-slate-900 px-4 py-3 text-sm shadow-xl">{notice}<button className="ml-4 text-slate-400" onClick={()=>setNotice("")}>✕</button></motion.div>}</AnimatePresence>
+    <AnimatePresence>{editingMeal&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" onClick={()=>setEditingMeal(null)}><motion.div initial={{y:18,scale:.97}} animate={{y:0,scale:1}} exit={{y:12,scale:.98}} onClick={e=>e.stopPropagation()} className="glass w-full max-w-md rounded-[26px] p-6"><div className="mb-5 flex items-center justify-between"><div className="min-w-0"><h2 className="text-xl font-semibold">Öğünü düzenle</h2><p className="mt-1 truncate text-xs text-slate-500">{editingMeal.food_name}</p></div><button type="button" aria-label="Kapat" onClick={()=>setEditingMeal(null)} className="text-slate-400">✕</button></div><label className="mb-2 block text-sm text-slate-300">Miktar ({editingMeal.serving_unit})</label><input className="field" type="number" min="0.1" max="5000" step="0.1" value={editAmount} onChange={e=>setEditAmount(e.target.value)}/><label className="mb-2 mt-4 block text-sm text-slate-300">Öğün</label><select className="field" value={editMealType} onChange={e=>setEditMealType(e.target.value)}><option value="breakfast">Kahvaltı</option><option value="lunch">Öğle</option><option value="dinner">Akşam</option><option value="snack">Atıştırmalık</option></select><p className="mt-3 text-[11px] leading-5 text-slate-500">Kalori, makro ve mikro besinler yeni miktara göre orantılı güncellenir.</p><button type="button" onClick={saveEdit} disabled={savingEdit} className="primary-btn mt-5 w-full disabled:opacity-50">{savingEdit?"Kaydediliyor…":"Değişikliği kaydet"}</button></motion.div></motion.div>}</AnimatePresence><AnimatePresence>{notice&&<motion.div initial={{opacity:0,y:15}} animate={{opacity:1,y:0}} exit={{opacity:0}} className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-cyan-200/20 bg-slate-900 px-4 py-3 text-sm shadow-xl">{notice}<button className="ml-4 text-slate-400" onClick={()=>setNotice("")}>✕</button></motion.div>}</AnimatePresence>
   </main>;
 }
