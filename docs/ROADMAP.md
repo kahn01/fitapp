@@ -1,35 +1,41 @@
 # FitApp — Yol Haritası
 
-## Faz 1 — Temel Altyapı & Kullanıcı Sistemi
-- Next.js + Tailwind + Framer Motion kurulumu
-- Soft Lunar Glass tema sistemi
-- Auth (Supabase Auth)
-- Profil oluşturma (boy, kilo, yaş, cinsiyet, aktivite)
-- Mifflin-St Jeor ile BMR / TDEE hesabı
-- Kalori hedefi düzenleme + Cut / Maintain / Bulk etiketleri
+## Tamamlanan — Temel altyapı
+- Next.js + Tailwind + Framer Motion
+- Soft Lunar Glass tema ve mobil uyumlu arayüz
+- Supabase Auth, profil oluşturma ve kullanıcı bazlı RLS
+- Mifflin-St Jeor BMR/TDEE ve kalori hedefi düzenleme
+- Cut / Maintain / Bulk sınıflandırması
 
-## Faz 2 — Besin Arama & Kayıt
-- Hibrit arama (Open Food Facts + USDA)
+## Tamamlanan — Besin arama ve kayıt
+- Open Food Facts paketli ürün araması
 - Barkod ile ürün getirme
-- Yazarak arama
-- Günlük yemek ekleme (Kahvaltı / Öğle / Akşam / Atıştırmalık)
-- Porsiyon / gram ayarlama
+- USDA FoodData Central genel gıda araması
+- Kahvaltı / öğle / akşam / atıştırmalık kaydı
+- Porsiyon gramına göre kalori, makro ve mikro besin ölçekleme
+- Manuel besin girişi
 
-## Faz 3 — Günlük Dashboard
-- Kalori progress bar
-- Makro dağılımı (Protein / Karb / Yağ)
-- Vitamin progress'leri (%DV)
-- Bugün eklenen yemekler listesi
-- Soft ve akıcı animasyonlar
+## Tamamlanan — Günlük takip
+- Günlük kalori ve makro toplamları
+- 14 vitamin/mineral için günlük toplamlar ve referans yüzdeleri
+- Supabase RLS korumalı kalıcı su kaydı (250 ml porsiyon)
+- Kullanıcının son su kaydını geri alabilmesi
 
-## Faz 4 — Haftalık Özet & Analiz
-- Haftalık kalori grafiği
-- Ortalama makro ve vitamin takibi
-- Cut / Maintain / Bulk uyum analizi
-- En çok yenen besinler
+## Tamamlanan — Haftalık analiz
+- Son 7 gün kalori grafiği ve kalori hedef çizgisi
+- Protein tüketim grafiği
+- Su tüketim grafiği
+- Günlük ortalama kalori/protein ve haftalık su özeti
+- Mikro besinlerin veri kaynağı ve porsiyon kapsamı hakkında açıklama
 
-## Faz 5 — Cilalama
-- Favori yemekler
-- Hızlı ekleme
-- Mobil uyumluluk + PWA
-- Performans ve hata yönetimi
+## Sonraki isteğe bağlı geliştirmeler
+- Favori yemekler ve hızlı ekleme
+- Öğün geçmişini düzenleme/silme
+- Kilo takibi ve trend grafiği
+- PWA ve çevrimdışı kayıt kuyruğu
+- Daha kapsamlı veri kalitesi kontrolleri ve otomatik testler
+
+## Notlar
+- USDA API key isteğe bağlıdır. Anahtar tanımlanmazsa sınırlı DEMO_KEY kullanılır.
+- Open Food Facts verileri topluluk katkılıdır; ürün etiketleriyle kontrol edilmelidir.
+- Mikro besin hedefleri yaş/cinsiyet bazlı genel referanslardır, tıbbi tavsiye değildir.
