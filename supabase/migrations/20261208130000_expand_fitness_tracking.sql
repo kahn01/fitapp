@@ -99,3 +99,27 @@ begin
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;
+
+create table if not exists public.progress_photos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  logged_at date not null default current_date,
+  storage_path text not null unique,
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists progress_photos_user_date_idx on public.progress_photos(user_id, logged_at desc);
+alter table public.progress_photos enable row level security;
+create policy "progress_photos_select_own" on public.progress_photos for select to authenticated using ((select auth.uid()) = user_id);
+create policy "progress_photos_insert_own" on public.progress_photos for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "progress_photos_update_own" on public.progress_photos for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "progress_photos_delete_own" on public.progress_photos for delete to authenticated using ((select auth.uid()) = user_id);
+grant select, insert, update, delete on public.progress_photos to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('progress-photos', 'progress-photos', false, 10485760, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = 10485760, allowed_mime_types = array['image/jpeg','image/png','image/webp'];
+create policy "progress_photo_objects_select_own" on storage.objects for select to authenticated using (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "progress_photo_objects_insert_own" on storage.objects for insert to authenticated with check (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "progress_photo_objects_update_own" on storage.objects for update to authenticated using (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = (select auth.uid())::text) with check (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "progress_photo_objects_delete_own" on storage.objects for delete to authenticated using (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
