@@ -21,7 +21,7 @@ export default function Home() {
   const [mealLogs,setMealLogs] = useState<MealLog[]>([]);
   const [deletingMeal,setDeletingMeal] = useState<string|null>(null);
   const [showGoal,setShowGoal] = useState(false);
-  const [goal,setGoal] = useState(2000);
+  const [goal,setGoal] = useState(2000);\n  const [goalProtein,setGoalProtein] = useState(120);\n  const [goalCarbs,setGoalCarbs] = useState(250);\n  const [goalFat,setGoalFat] = useState(65);\n  const [macroEdited,setMacroEdited] = useState(false);
   const [todayLabel,setTodayLabel] = useState("");
   const [notice,setNotice] = useState("");
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function Home() {
         supabase.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,created_at").eq("user_id",data.user.id).eq("logged_at",localDate).order("created_at",{ascending:false}).limit(12)
       ]);
       if (meals) setMealLogs(meals as MealLog[]);
-      if (row) { setProfile(row); setGoal(row.calorie_goal ?? 2000); }
+      if (row) { setProfile(row); const kcal=row.calorie_goal??2000;const p=row.protein_goal_g??Math.round((row.weight_kg??72)*1.6);const f=row.fat_goal_g??Math.round(kcal*.25/9);const c=row.carbs_goal_g??Math.max(0,Math.round((kcal-p*4-f*9)/4));setGoal(kcal);setGoalProtein(p);setGoalCarbs(c);setGoalFat(f); }
       if (waterLogs) setWater(Math.floor(waterLogs.reduce((sum,item)=>sum+Number(item.amount_ml||0),0)/250));
       if (!logsError && logs) {
         const totals = logs.reduce((sum,item)=>({calories:sum.calories+Number(item.calories||0),protein:sum.protein+Number(item.protein||0),carbs:sum.carbs+Number(item.carbs||0),fat:sum.fat+Number(item.fat||0)}),{calories:0,protein:0,carbs:0,fat:0});
@@ -59,11 +59,11 @@ export default function Home() {
     if (supabase && signedIn) {
       const {data:userData}=await supabase.auth.getUser();
       if(userData.user) {
-        const {error}=await supabase.from("profiles").update({calorie_goal:goal,goal_type:goalInfo.goalType,goal_percentage:goalInfo.percentage,updated_at:new Date().toISOString()}).eq("id",userData.user.id);
+        const {error}=await supabase.from("profiles").update({calorie_goal:goal,protein_goal_g:goalProtein,carbs_goal_g:goalCarbs,fat_goal_g:goalFat,goal_type:goalInfo.goalType,goal_percentage:goalInfo.percentage,updated_at:new Date().toISOString()}).eq("id",userData.user.id);
         if(error){setNotice("Hedef kaydedilemedi: "+error.message);return;}
       }
     }
-    setProfile(p=>({...p,calorie_goal:goal,goal_type:goalInfo.goalType})); setShowGoal(false); setNotice("Günlük hedef güncellendi.");
+    setProfile(p=>({...p,calorie_goal:goal,protein_goal_g:goalProtein,carbs_goal_g:goalCarbs,fat_goal_g:goalFat,goal_type:goalInfo.goalType})); setShowGoal(false); setNotice("Günlük hedef güncellendi.");
   }
   async function deleteMeal(id:string){
     if(!window.confirm("Bu öğün kaydını silmek istediğine emin misin?"))return;
@@ -136,7 +136,7 @@ export default function Home() {
       </div>
       <footer className="flex flex-col items-center justify-between gap-2 py-9 text-[11px] text-slate-600 sm:flex-row"><span>FitApp · Soft Lunar Glass</span><span>Verilerin kontrolü sende. İlerlemen sana ait.</span></footer>
     </div>
-    <AnimatePresence>{showGoal&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" onClick={()=>setShowGoal(false)}><motion.div initial={{y:18,scale:.97}} animate={{y:0,scale:1}} exit={{y:12,scale:.98}} onClick={e=>e.stopPropagation()} className="glass w-full max-w-md rounded-[26px] p-6"><div className="mb-5 flex items-center justify-between"><div><h2 className="text-xl font-semibold">Kalori hedefi</h2><p className="mt-1 text-xs text-slate-500">Bakım kalorisi: {profile.tdee??2650} kcal</p></div><button onClick={()=>setShowGoal(false)} className="text-slate-400">✕</button></div><label className="mb-2 block text-sm text-slate-300">Günlük hedef (kcal)</label><input className="field" type="number" min="1000" max="6000" value={goal} onChange={e=>setGoal(Number(e.target.value))}/><div className="mt-4 rounded-xl bg-white/[.04] p-3 text-sm"><span className="text-slate-400">Hedef türü: </span><span className="text-cyan-200">{goalLabels[goalInfo.goalType]}</span><span className="float-right text-slate-400">{goalInfo.percentage>0?"+":""}{goalInfo.percentage}%</span></div><button onClick={saveGoal} className="primary-btn mt-5 w-full">Hedefi kaydet</button></motion.div></motion.div>}</AnimatePresence>
+    <AnimatePresence>{showGoal&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-4" onClick={()=>setShowGoal(false)}><motion.div initial={{y:18,scale:.97}} animate={{y:0,scale:1}} exit={{y:12,scale:.98}} onClick={e=>e.stopPropagation()} className="glass w-full max-w-md rounded-[26px] p-6"><div className="mb-5 flex items-center justify-between"><div><h2 className="text-xl font-semibold">Kalori hedefi</h2><p className="mt-1 text-xs text-slate-500">Bakım kalorisi: {profile.tdee??2650} kcal</p></div><button onClick={()=>setShowGoal(false)} className="text-slate-400">✕</button></div><label className="mb-2 block text-sm text-slate-300">Günlük hedef (kcal)</label><input className="field" type="number" min="1000" max="6000" value={goal} onChange={e=>{const next=Number(e.target.value);setGoal(next);if(!macroEdited&&next>0){const p=Math.round((profile.weight_kg??72)*1.6);const f=Math.round(next*.25/9);setGoalProtein(p);setGoalFat(f);setGoalCarbs(Math.max(0,Math.round((next-p*4-f*9)/4)));}}}/><div className="mt-4"><p className="mb-2 text-xs text-slate-400">Makro hedefleri (gram / gün)</p><div className="grid grid-cols-3 gap-2"><label className="text-xs text-slate-500">Protein<input className="field mt-1" type="number" min="1" value={goalProtein} onChange={e=>{setMacroEdited(true);setGoalProtein(Number(e.target.value));}}/></label><label className="text-xs text-slate-500">Karbonhidrat<input className="field mt-1" type="number" min="0" value={goalCarbs} onChange={e=>{setMacroEdited(true);setGoalCarbs(Number(e.target.value));}}/></label><label className="text-xs text-slate-500">Yağ<input className="field mt-1" type="number" min="1" value={goalFat} onChange={e=>{setMacroEdited(true);setGoalFat(Number(e.target.value));}}/></label></div><p className="mt-2 text-[11px] text-slate-500">Makrolardan hesaplanan enerji: {macroKcal.toLocaleString("tr-TR")} kcal</p></div><div className="mt-4 rounded-xl bg-white/[.04] p-3 text-sm"><span className="text-slate-400">Hedef türü: </span><span className="text-cyan-200">{goalLabels[goalInfo.goalType]}</span><span className="float-right text-slate-400">{goalInfo.percentage>0?"+":""}{goalInfo.percentage}%</span></div><button onClick={saveGoal} className="primary-btn mt-5 w-full">Hedefi kaydet</button></motion.div></motion.div>}</AnimatePresence>
     <AnimatePresence>{notice&&<motion.div initial={{opacity:0,y:15}} animate={{opacity:1,y:0}} exit={{opacity:0}} className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-cyan-200/20 bg-slate-900 px-4 py-3 text-sm shadow-xl">{notice}<button className="ml-4 text-slate-400" onClick={()=>setNotice("")}>✕</button></motion.div>}</AnimatePresence>
   </main>;
 }
