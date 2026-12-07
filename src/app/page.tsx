@@ -7,7 +7,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { getGoalDetails, goalLabels, type GoalType } from "@/lib/calculations";
 import Link from "next/link";
 
-type Profile = { full_name?: string | null; calorie_goal?: number | null; tdee?: number | null; bmr?: number | null; goal_type?: GoalType | null; weight_kg?: number | null };
+type Profile = { full_name?: string | null; calorie_goal?: number | null; tdee?: number | null; bmr?: number | null; goal_type?: GoalType | null; weight_kg?: number | null; protein_goal_g?:number|null; carbs_goal_g?:number|null; fat_goal_g?:number|null };
 type MealLog = { id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; created_at:string };
 const demoProfile: Profile = {};
 
@@ -35,7 +35,7 @@ export default function Home() {
       if (!data.user) return;
       setSignedIn(true);
       const [{data: row},{data: logs,error:logsError},{data: waterLogs},{data: meals}] = await Promise.all([
-        supabase.from("profiles").select("full_name,calorie_goal,tdee,bmr,goal_type,weight_kg").eq("id",data.user.id).maybeSingle(),
+        supabase.from("profiles").select("full_name,calorie_goal,tdee,bmr,goal_type,weight_kg,protein_goal_g,carbs_goal_g,fat_goal_g").eq("id",data.user.id).maybeSingle(),
         supabase.from("food_logs").select("calories,protein,carbs,fat").eq("user_id",data.user.id).eq("logged_at",localDate),
         supabase.from("water_logs").select("amount_ml").eq("user_id",data.user.id).eq("logged_at",localDate),
         supabase.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,created_at").eq("user_id",data.user.id).eq("logged_at",localDate).order("created_at",{ascending:false}).limit(12)
@@ -96,7 +96,7 @@ export default function Home() {
     setWater(v=>Math.max(0,v-1));setNotice("Son 250 ml kaydı geri alındı.");
   }
   async function signOut(){const supabase=createClient();if(supabase)await supabase.auth.signOut();setSignedIn(false);setNotice("Oturum kapatıldı.");}
-  const cards=[{label:"Protein",value:String(macros.protein),unit:"g",target:"Günlük toplam",color:"#67e8f9",width:Math.min(100,macros.protein/120*100)},{label:"Karbonhidrat",value:String(macros.carbs),unit:"g",target:"Günlük toplam",color:"#a78bfa",width:Math.min(100,macros.carbs/260*100)},{label:"Yağ",value:String(macros.fat),unit:"g",target:"Günlük toplam",color:"#fcd34d",width:Math.min(100,macros.fat/75*100)}];
+  const cards=[{label:"Protein",value:String(macros.protein),unit:"g",target:(profile.protein_goal_g??120)+" g hedef",color:"#67e8f9",width:Math.min(100,macros.protein/Math.max(1,profile.protein_goal_g??120)*100)},{label:"Karbonhidrat",value:String(macros.carbs),unit:"g",target:(profile.carbs_goal_g??260)+" g hedef",color:"#a78bfa",width:Math.min(100,macros.carbs/Math.max(1,profile.carbs_goal_g??260)*100)},{label:"Yağ",value:String(macros.fat),unit:"g",target:(profile.fat_goal_g??75)+" g hedef",color:"#fcd34d",width:Math.min(100,macros.fat/Math.max(1,profile.fat_goal_g??75)*100)}];
   return <main className="min-h-screen px-4 py-5 sm:px-7 lg:px-10">
     <div className="mx-auto max-w-7xl">
       <header className="flex items-center justify-between gap-3 py-3">
