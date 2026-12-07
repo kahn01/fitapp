@@ -19,15 +19,16 @@ export async function middleware(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (request.nextUrl.pathname.startsWith("/profile") && !user) {
+  const protectedPath = request.nextUrl.pathname.startsWith("/profile") || request.nextUrl.pathname.startsWith("/food") || request.nextUrl.pathname.startsWith("/insights");
+  if (protectedPath && !user) {
     const destination = request.nextUrl.clone();
     destination.pathname = "/auth";
-    destination.searchParams.set("next", "/profile");
+    destination.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
     return NextResponse.redirect(destination);
   }
   return response;
 }
 
 export const config = {
-  matcher: ["/profile/:path*"]
+  matcher: ["/profile/:path*", "/food/:path*", "/insights/:path*"]
 };
