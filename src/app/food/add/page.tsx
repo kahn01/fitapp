@@ -39,7 +39,6 @@ export default function AddFoodPage() {
   const [searchError,setSearchError] = useState("");
   const [favorites,setFavorites] = useState<Favorite[]>([]);
   const [manualVitamins,setManualVitamins] = useState<Record<string,{value:number;unit:string}>>({});
-  const [baseVitamins,setBaseVitamins] = useState<Record<string,{value:number;unit:string}>>({});
   const [favoriteBusy,setFavoriteBusy] = useState(false);
   const [scanning,setScanning] = useState(false);
   const [scanError,setScanError] = useState("");
