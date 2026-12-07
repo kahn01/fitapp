@@ -44,7 +44,7 @@ export default function AddFoodPage() {
     if (!sb) return;
     setBusy(true);
     const {error:insertError} = await sb.from("food_logs").insert({
-      user_id:userId,food_name:name.trim(),meal_type:meal,serving_size:Number(amount),serving_unit:unit,
+      user_id:userId,logged_at:new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),food_name:name.trim(),meal_type:meal,serving_size:Number(amount),serving_unit:unit,
       calories:Number(calories),protein:Number(protein),carbs:Number(carbs),fat:Number(fat),
       fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:"custom"
     });
