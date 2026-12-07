@@ -78,7 +78,10 @@ export default function InsightsPage(){
           if(!raw||typeof raw!=="object")continue;
           const entry=raw as {value?:unknown;unit?:unknown};
           const value=Number(entry.value);
-          if(Number.isFinite(value)&&value>0)totals[key]+=nutrientToCanonical(value,String(entry.unit??nutrientInfo[key].unit),nutrientInfo[key].unit);
+          if(Number.isFinite(value)&&value>0){
+            totals[key]+=nutrientToCanonical(value,String(entry.unit??nutrientInfo[key].unit),nutrientInfo[key].unit);
+            observed.add(key);
+          }
         }
       }
       setTodayNutrients(totals);setTodayProtein(Math.round(proteinToday));setNutrientsWithData(Array.from(observed));setLoading(false);
