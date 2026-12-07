@@ -48,7 +48,7 @@ export default function AddFoodPage() {
   useEffect(() => {
     const sb = createClient();
     if (!sb) { setError("Veritabanı bağlantısı bulunamadı."); return; }
-    sb.auth.getUser().then(({data}) => {
+    sb.auth.getUser().then(async ({data}) => {
       if (!data.user) { router.replace("/auth"); return; }
       setUserId(data.user.id);
       const {data:favs}=await sb.from("favorite_foods").select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(30);
