@@ -20,7 +20,10 @@ export default function InsightsPage(){
   const [error,setError]=useState("");
   const [gender,setGender]=useState<"male"|"female"|null>(null);
   const [age,setAge]=useState(25);
-  const [calorieGoal,setCalorieGoal]=useState<number|null>(null);\n  const [proteinGoal,setProteinGoal]=useState<number|null>(null);\n  const [todayProtein,setTodayProtein]=useState(0);\n  const [nutrientsWithData,setNutrientsWithData]=useState<NutrientKey[]>([]);
+  const [calorieGoal,setCalorieGoal]=useState<number|null>(null);
+  const [proteinGoal,setProteinGoal]=useState<number|null>(null);
+  const [todayProtein,setTodayProtein]=useState(0);
+  const [nutrientsWithData,setNutrientsWithData]=useState<NutrientKey[]>([]);
   const [week,setWeek]=useState<Day[]>([]);
   const [todayNutrients,setTodayNutrients]=useState<NutrientTotals>(emptyNutrients());
   const [todayLabel,setTodayLabel]=useState("");
@@ -55,7 +58,8 @@ export default function InsightsPage(){
         const date=shiftDate(start,i);
         return {date,label:new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"}),calories:0,protein:0,water:0};
       });
-      const byDate=new Map<string,Day>(days.map(d=>[d.date,d] as [string,Day]));\n      let proteinToday=0;
+      const byDate=new Map<string,Day>(days.map(d=>[d.date,d] as [string,Day]));
+      let proteinToday=0;
       for(const item of foodRes.data??[]){
         const day=byDate.get(item.logged_at);if(!day)continue;
         day.calories+=Number(item.calories??0);day.protein+=Number(item.protein??0);if(item.logged_at===today)proteinToday+=Number(item.protein??0);
@@ -64,7 +68,8 @@ export default function InsightsPage(){
         const day=byDate.get(item.logged_at);if(day)day.water+=Number(item.amount_ml??0);
       }
       setWeek(days.map(d=>({...d,calories:Math.round(d.calories),protein:Math.round(d.protein)})));
-      const totals=emptyNutrients();\n      const observed=new Set<NutrientKey>();
+      const totals=emptyNutrients();
+      const observed=new Set<NutrientKey>();
       for(const item of foodRes.data??[]){
         if(item.logged_at!==today||!item.vitamins||typeof item.vitamins!=="object")continue;
         const entries=item.vitamins as Record<string,unknown>;
