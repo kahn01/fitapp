@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, Apple, Flame, GlassWater, HeartPulse, LogOut, Moon, Plus, Settings2, Sparkles, Target, Utensils, Waves, Trash2 } from "lucide-react";
+import { Activity, ArrowRight, Flame, GlassWater, HeartPulse, LogOut, Moon, Plus, Settings2, Sparkles, Target, Utensils, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { getGoalDetails, goalLabels, type GoalType } from "@/lib/calculations";
