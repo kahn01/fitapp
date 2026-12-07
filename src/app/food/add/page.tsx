@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Barcode, LoaderCircle, Moon, Search, Save, X } from "lucide-react";
+import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Product = {
@@ -95,7 +95,7 @@ export default function AddFoodPage() {
       serving_size:Number(amount), serving_unit:unit,
       calories:Number(calories), protein:Number(protein), carbs:Number(carbs), fat:Number(fat),
       fiber:fiber===""?null:Number(fiber), sugar:sugar===""?null:Number(sugar),
-      source:selected?"open_food_facts":"custom", external_id:selected?.code??null,
+      source:selected?"openfoodfacts":"custom", external_id:selected?.code??null,
       barcode:selected?.code??null, brand:selected?.brand||null, image_url:selected?.image??null,
       vitamins:selected?.vitamins??{}
     });
@@ -110,7 +110,7 @@ export default function AddFoodPage() {
       <section className="glass rounded-[28px] p-6 sm:p-9">
         <div className="mb-7 flex items-center gap-3">
           <div className="rounded-2xl bg-cyan-200/10 p-3 text-cyan-200"><Moon/></div>
-          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünü ara veya besin değerlerini kendin gir.</p></div>
+          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünü ara, genel gıdalar için USDA veritabanını kullan veya manuel gir.</p><Link href="/food/usda" className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">USDA genel besin araması <Database size={14}/></Link></div>
         </div>
 
         <div className="mb-6 rounded-2xl border border-white/[.08] bg-white/[.025] p-4">
