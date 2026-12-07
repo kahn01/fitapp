@@ -17,7 +17,7 @@ export default function AuthPage(){
     if(!supabase){setMessage("Supabase bağlantısı henüz yapılandırılmamış. Önizleme ortamında hesap açılamaz.");return;}
     setBusy(true);
     const result=mode==="signup"
-      ? await supabase.auth.signUp({email,password,options:{data:{full_name:name}}})
+      ? await supabase.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:`${window.location.origin}/auth/callback?next=/profile`}})
       : await supabase.auth.signInWithPassword({email,password});
     setBusy(false);
     if(result.error){setMessage(result.error.message);return;}
