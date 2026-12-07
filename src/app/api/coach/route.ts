@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       if (!/^data:image\/(png|jpeg|webp);base64,/.test(body.image) || body.image.length > 5_500_000) return NextResponse.json({ error: "Görsel PNG, JPEG veya WebP olmalı ve 4 MB sınırını aşmamalı." }, { status: 400 });
       content.push({ type: "image_url", image_url: { url: body.image, detail: "low" } });
     }
-    const input = messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
+    const input: Array<{ role: string; content: string | Array<Record<string, unknown>> }> = messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
     input.push({ role: "user", content });
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
