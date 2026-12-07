@@ -27,13 +27,16 @@
 - Su tüketim grafiği
 - Günlük ortalama kalori/protein ve haftalık su özeti
 - Mikro besinlerin veri kaynağı ve porsiyon kapsamı hakkında açıklama
+- API kullanmayan protein/mikro besin ve mevsim önerileri
+- Favori besinler ve makro hedefleri
+- Vitest ile hesaplama ve mikro besin birim testleri
 
 ## Sonraki isteğe bağlı geliştirmeler
-- Favori yemekler ve hızlı ekleme
 - Öğün geçmişini düzenleme/silme
 - Kilo takibi ve trend grafiği
 - PWA ve çevrimdışı kayıt kuyruğu
-- Daha kapsamlı veri kalitesi kontrolleri ve otomatik testler
+- Veri kalitesi kontrollerini genişletme
+- Ana sayfa ve besin ekleme ekranını küçük bileşen/hook'lara ayırma
 
 ## Notlar
 - USDA API key isteğe bağlıdır. Anahtar tanımlanmazsa sınırlı DEMO_KEY kullanılır.
