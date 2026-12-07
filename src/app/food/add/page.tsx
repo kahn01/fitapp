@@ -280,7 +280,6 @@ export default function AddFoodPage() {
           {selected&&<div className="mt-3 flex items-center justify-between rounded-xl border border-cyan-200/20 bg-cyan-200/[.05] p-3 text-xs"><span className="text-cyan-100">Seçildi: {selected.name}</span><button type="button" onClick={()=>{setSelected(null);setName("");}} className="text-slate-400"><X size={16}/></button></div>}
         </div>
 
-        <div className="mb-4"><button type="button" disabled={!name.trim()||favoriteBusy} onClick={addFavorite} className="secondary-btn flex w-full items-center justify-center gap-2 text-xs disabled:opacity-40"><Star size={15}/> {favoriteBusy?"Kaydediliyor…":"Bu besini favorilere ekle"}</button></div>
         <form onSubmit={save} className="space-y-5">
           <div><label className="mb-2 block text-sm text-slate-300">Besin adı</label><input className="field" required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setSelected(null);setManualVitamins({});}} placeholder="Örn. Yulaf ezmesi"/></div>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -292,6 +291,7 @@ export default function AddFoodPage() {
           <div><p className="mb-1 text-sm font-medium text-slate-200">Girilen miktarın besin değerleri</p><p className="mb-3 text-xs text-slate-500">Miktarı değiştirdiğinde tüm değerler otomatik yeniden hesaplanır.</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {([["Kalori (kcal)",calories,setCalories],["Protein (g)",protein,setProtein],["Karbonhidrat (g)",carbs,setCarbs],["Yağ (g)",fat,setFat],["Lif (g)",fiber,setFiber],["Şeker (g)",sugar,setSugar]] as const).map(([label,value,setter])=><div key={label}><label className="mb-2 block text-xs text-slate-400">{label}</label><input className="field" type="number" min="0" step="0.1" value={value} onChange={e=>{setSelected(null);changeNutrient(label.startsWith("Kalori")?"calories":label.startsWith("Protein")?"protein":label.startsWith("Karbonhidrat")?"carbs":label.startsWith("Yağ")?"fat":label.startsWith("Lif")?"fiber":"sugar",e.target.value,setter);}}/></div>)}
           </div><p className="mt-2 text-xs text-slate-500">{selected?"Open Food Facts verileri 100 g baz alınarak seçtiğin gramaja göre hesaplanır.":"Manuel değerler mevcut miktara bağlanır; miktarı artırıp azalttığında besin değerleri aynı oranda değişir."}</p></div>
+        <div className="mb-4"><button type="button" disabled={!name.trim()||favoriteBusy} onClick={addFavorite} className="secondary-btn flex w-full items-center justify-center gap-2 text-xs disabled:opacity-40"><Star size={15}/> {favoriteBusy?"Kaydediliyor…":"Bu besini favorilere ekle"}</button></div>
           {error&&<p role="alert" className="text-sm text-rose-300">{error}</p>}
           <button disabled={busy||!userId} className="primary-btn flex w-full items-center justify-center gap-2 disabled:opacity-50"><Save size={16}/>{busy?"Kaydediliyor…":"Besini kaydet"}</button>
         </form>
