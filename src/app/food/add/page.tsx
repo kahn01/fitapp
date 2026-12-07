@@ -9,6 +9,7 @@ import { readLogDate, toLocalDate } from "@/lib/dates";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
+type RecentFood = { id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; vitamins:Record<string,{value:number;unit:string}>; source:string|null; external_id:string|null; brand:string|null; image_url:string|null };
 type Product = {
   // Nutrition values from search results are expressed per 100 g.
   code: string; name: string; brand: string; image: string | null; quantity: string; servingSize: string; source?: "usda" | "openfoodfacts";
@@ -43,6 +44,7 @@ export default function AddFoodPage() {
   const [error,setError] = useState("");
   const [searchError,setSearchError] = useState("");
   const [favorites,setFavorites] = useState<Favorite[]>([]);
+  const [recentFoods,setRecentFoods] = useState<RecentFood[]>([]);
   const [manualVitamins,setManualVitamins] = useState<Record<string,{value:number;unit:string}>>({});
   const [favoriteBusy,setFavoriteBusy] = useState(false);
   const [scanning,setScanning] = useState(false);
@@ -82,6 +84,8 @@ export default function AddFoodPage() {
       setUserId(data.user.id);
       const {data:favs}=await sb.from("favorite_foods").select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(30);
       if(favs)setFavorites(favs as Favorite[]);
+      const {data:recent}=await sb.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,vitamins,source,external_id,brand,image_url").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(12);
+      if(recent)setRecentFoods(recent as RecentFood[]);
     });
   },[router]);
 
@@ -256,6 +260,7 @@ export default function AddFoodPage() {
     const nutrients={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};
     setBaseNutrients(nutrients);setCalories(String(nutrients.calories));setProtein(String(nutrients.protein));setCarbs(String(nutrients.carbs));setFat(String(nutrients.fat));setFiber(String(nutrients.fiber));setSugar(String(nutrients.sugar));
   }
+  function chooseRecent(item:RecentFood){setSelected(null);setName(item.food_name);setMeal(item.meal_type||"breakfast");setAmount(String(item.serving_size));setUnit(item.serving_unit||"g");setBaseAmount(Number(item.serving_size)||100);const n={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};setBaseNutrients(n);setCalories(String(n.calories));setProtein(String(n.protein));setCarbs(String(n.carbs));setFat(String(n.fat));setFiber(item.fiber==null?"":String(item.fiber));setSugar(item.sugar==null?"":String(item.sugar));setManualVitamins(item.vitamins??{});setQuery("");setProducts([]);setSearchError("");setError("");}
   async function addFavorite(){
     if(!userId||!name.trim()){setError("Önce favoriye eklemek için bir besin seç veya adını yaz.");return;}
     const sb=createClient();if(!sb)return;setFavoriteBusy(true);setError("");
@@ -300,9 +305,10 @@ export default function AddFoodPage() {
       <section className="glass rounded-[28px] p-6 sm:p-9">
         <div className="mb-7 flex items-center gap-3">
           <div className="rounded-2xl bg-cyan-200/10 p-3 text-cyan-200"><Moon/></div>
-          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Paketli ürünleri ve temel besinleri tek aramada bul. Sonuçlar USDA ve Open Food Facts kaynaklarından gelir.</p><Link href={"/food/usda"+(logDate&&logDate!==toLocalDate(new Date())?"?date="+logDate:"")} className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">Ayrıntılı USDA araması <Database size={14}/>.</Link></div>
+          <div><p className="text-xs uppercase tracking-[.2em] text-cyan-200">Besin günlüğü</p><h1 className="mt-1 text-2xl font-semibold">Öğün ekle</h1><p className="mt-1 text-sm text-slate-400">Ara, porsiyonunu seç ve kaydet. Son eklenenlerini tekrar kullanabilir veya favorilerine ulaşabilirsin.</p><Link href={"/food/usda"+(logDate&&logDate!==toLocalDate(new Date())?"?date="+logDate:"")} className="mt-3 inline-flex items-center gap-2 text-xs text-violet-200">Ayrıntılı USDA araması <Database size={14}/>.</Link></div>
         </div>
 
+        {recentFoods.length>0&&<div className="mb-5 rounded-2xl border border-white/[.08] bg-white/[.025] p-4"><div className="mb-3"><h2 className="text-sm font-medium">Son eklenenler</h2><p className="mt-1 text-[11px] text-slate-500">Aynı porsiyonu tek dokunuşla tekrar kullan.</p></div><div className="flex gap-2 overflow-x-auto pb-1">{recentFoods.map(item=><button key={item.id} type="button" onClick={()=>chooseRecent(item)} className="min-w-[150px] rounded-xl border border-white/[.08] bg-[#151d19] p-3 text-left transition hover:border-[#a9cbb7]/40"><span className="block max-w-[170px] truncate text-xs font-medium text-slate-100">{item.food_name}</span><span className="mt-1 block text-[10px] text-slate-500">{item.serving_size} {item.serving_unit} · {Math.round(item.calories)} kcal</span></button>)}</div></div>}
         {favorites.length>0&&<div className="mb-5 rounded-2xl border border-amber-200/10 bg-amber-200/[.035] p-4"><div className="mb-3 flex items-center gap-2 text-sm font-medium"><Star size={15} className="text-amber-200"/> Favori besinler</div><div className="flex flex-wrap gap-2">{favorites.map(item=><div key={item.id} className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-white/[.04]"><button type="button" onClick={()=>chooseFavorite(item)} className="px-3 py-2 text-left"><span className="block max-w-[170px] truncate text-xs text-slate-100">{item.food_name}</span><span className="text-[10px] text-slate-500">{item.serving_size} {item.serving_unit} · {Math.round(item.calories)} kcal</span></button><button type="button" aria-label="Favoriyi sil" onClick={()=>removeFavorite(item.id)} className="border-l border-white/10 px-2 py-3 text-slate-500 hover:text-rose-300"><X size={13}/></button></div>)}</div></div>}
         <div className="mb-6 rounded-2xl border border-white/[.08] bg-white/[.025] p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-medium"><Search size={16} className="text-cyan-200"/> Besin veritabanı araması</div>
