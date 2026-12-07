@@ -79,7 +79,7 @@ export default function AddFoodPage() {
       }catch(e){setScanError(e instanceof Error?e.message:"Kamera açılamadı. Kamera iznini kontrol et.");setScanning(false);}
     }
     start();
-    return()=>{active=false;controls?.stop();reader.reset();};
+    return()=>{active=false;controls?.stop();};
   },[scanning]);
 
   useEffect(() => {
