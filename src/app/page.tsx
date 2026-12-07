@@ -16,7 +16,7 @@ export default function Home() {
   const [signedIn,setSignedIn] = useState(false);
   const [calories,setCalories] = useState(0);
   const [macros,setMacros] = useState({protein:0,carbs:0,fat:0});
-  const [water,setWater] = useState(3);
+  const [water,setWater] = useState(0);
   const [showGoal,setShowGoal] = useState(false);
   const [goal,setGoal] = useState(2000);
   const [todayLabel,setTodayLabel] = useState("");
@@ -31,11 +31,13 @@ export default function Home() {
     supabase.auth.getUser().then(async ({data}) => {
       if (!data.user) return;
       setSignedIn(true);
-      const [{data: row},{data: logs,error:logsError}] = await Promise.all([
+      const [{data: row},{data: logs,error:logsError},{data: waterLogs}] = await Promise.all([
         supabase.from("profiles").select("full_name,calorie_goal,tdee,bmr,goal_type,weight_kg").eq("id",data.user.id).maybeSingle(),
-        supabase.from("food_logs").select("calories,protein,carbs,fat").eq("user_id",data.user.id).eq("logged_at",localDate)
+        supabase.from("food_logs").select("calories,protein,carbs,fat").eq("user_id",data.user.id).eq("logged_at",localDate),
+        supabase.from("water_logs").select("amount_ml").eq("user_id",data.user.id).eq("logged_at",localDate)
       ]);
       if (row) { setProfile(row); setGoal(row.calorie_goal ?? 2000); }
+      if (waterLogs) setWater(Math.floor(waterLogs.reduce((sum,item)=>sum+Number(item.amount_ml||0),0)/250));
       if (!logsError && logs) {
         const totals = logs.reduce((sum,item)=>({calories:sum.calories+Number(item.calories||0),protein:sum.protein+Number(item.protein||0),carbs:sum.carbs+Number(item.carbs||0),fat:sum.fat+Number(item.fat||0)}),{calories:0,protein:0,carbs:0,fat:0});
         setCalories(Math.round(totals.calories));
@@ -58,6 +60,24 @@ export default function Home() {
     }
     setProfile(p=>({...p,calorie_goal:goal,goal_type:goalInfo.goalType})); setShowGoal(false); setNotice("Günlük hedef güncellendi.");
   }
+  async function addWater(){
+    const supabase=createClient();if(!supabase)return;
+    const {data}=await supabase.auth.getUser();if(!data.user){setNotice("Su kaydetmek için giriş yap.");return;}
+    const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const {error}=await supabase.from("water_logs").insert({user_id:data.user.id,logged_at:localDate,amount_ml:250});
+    if(error){setNotice("Su kaydedilemedi: "+error.message);return;}
+    setWater(v=>v+1);setNotice("250 ml su eklendi.");
+  }
+  async function removeWater(){
+    const supabase=createClient();if(!supabase||water<=0)return;
+    const {data}=await supabase.auth.getUser();if(!data.user)return;
+    const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const {data:latest}=await supabase.from("water_logs").select("id").eq("user_id",data.user.id).eq("logged_at",localDate).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(!latest)return;
+    const {error}=await supabase.from("water_logs").delete().eq("id",latest.id);
+    if(error){setNotice("Son su kaydı silinemedi.");return;}
+    setWater(v=>Math.max(0,v-1));setNotice("Son 250 ml kaydı geri alındı.");
+  }
   async function signOut(){const supabase=createClient();if(supabase)await supabase.auth.signOut();setSignedIn(false);setNotice("Oturum kapatıldı.");}
   const cards=[{label:"Protein",value:String(macros.protein),unit:"g",target:"Günlük toplam",color:"#67e8f9",width:Math.min(100,macros.protein/120*100)},{label:"Karbonhidrat",value:String(macros.carbs),unit:"g",target:"Günlük toplam",color:"#a78bfa",width:Math.min(100,macros.carbs/260*100)},{label:"Yağ",value:String(macros.fat),unit:"g",target:"Günlük toplam",color:"#fcd34d",width:Math.min(100,macros.fat/75*100)}];
   return <main className="min-h-screen px-4 py-5 sm:px-7 lg:px-10">
@@ -69,7 +89,7 @@ export default function Home() {
       {!configured && <div className="mb-5 rounded-2xl border border-amber-300/20 bg-amber-300/[.06] px-4 py-3 text-xs leading-5 text-amber-100/80">Önizleme modu: Supabase anahtarları henüz bağlanmadı. Arayüzü deneyebilirsin; hesap ve verilerin kalıcı kaydı için bağlantı yapılandırılmalı.</div>}
       <section className="mb-8 mt-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div><div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[.22em] text-cyan-200/70"><Sparkles size={14}/> {todayLabel || "Günlük görünüm"}</div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Merhaba, {profile.full_name?.split(" ")[0] || "bugün"}.</h1><p className="mt-2 text-sm text-slate-400">Küçük seçimler, sürdürülebilir sonuçlar.</p></div>
-        <button onClick={()=>setShowGoal(true)} className="secondary-btn flex w-fit items-center gap-2 text-sm"><Settings2 size={16}/> Kalori hedefini düzenle</button>
+        <div className="flex flex-wrap gap-2"><Link href="/insights" className="secondary-btn flex items-center gap-2 text-sm"><Activity size={16}/> Haftalık analiz</Link><button onClick={()=>setShowGoal(true)} className="secondary-btn flex w-fit items-center gap-2 text-sm"><Settings2 size={16}/> Kalori hedefini düzenle</button></div>
       </section>
       <div className="grid gap-4 lg:grid-cols-[1.35fr_.85fr]">
         <motion.section initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} className="glass glow rounded-[28px] p-5 sm:p-7">
@@ -87,10 +107,10 @@ export default function Home() {
       </div>
       <div className="mt-5 grid gap-4 md:grid-cols-3">
         <section className="glass rounded-[24px] p-5 md:col-span-2"><div className="mb-5 flex items-center justify-between"><div><h2 className="font-semibold">Makro dengesi</h2><p className="mt-1 text-xs text-slate-500">Günlük protein, karbonhidrat ve yağ</p></div><Activity className="text-violet-200" size={20}/></div><div className="grid gap-5 sm:grid-cols-3">{cards.map(c=><div key={c.label}><div className="flex items-end justify-between"><span className="text-sm text-slate-300">{c.label}</span><span className="text-xs text-slate-500">{c.target}</span></div><div className="my-3 progress-track"><div className="h-full rounded-full" style={{width:c.width+"%",background:c.color}}/></div><p className="text-xl font-semibold">{c.value}<span className="ml-1 text-xs font-normal text-slate-500">{c.unit}</span></p></div>)}</div></section>
-        <section className="glass rounded-[24px] p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Su takibi</h2><GlassWater className="text-cyan-200" size={20}/></div><p className="text-3xl font-semibold">{water}<span className="ml-1 text-sm font-normal text-slate-500">/ 8 bardak</span></p><div className="my-4 grid grid-cols-8 gap-1">{Array.from({length:8},(_,i)=><div key={i} className={"h-8 rounded-md "+(i<water?"bg-cyan-300/70":"bg-white/[.07]")}/>)}</div><button className="secondary-btn w-full text-xs" onClick={()=>setWater(v=>(v+1)%9)}>+ Su ekle</button></section>
+        <section className="glass rounded-[24px] p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Su takibi</h2><GlassWater className="text-cyan-200" size={20}/></div><p className="text-3xl font-semibold">{water}<span className="ml-1 text-sm font-normal text-slate-500">/ 8 bardak</span></p><p className="mt-1 text-xs text-slate-500">{(water*250).toLocaleString("tr-TR")} ml · 1 bardak = 250 ml</p><div className="my-4 grid grid-cols-8 gap-1">{Array.from({length:8},(_,i)=><div key={i} className={"h-8 rounded-md "+(i<water?"bg-cyan-300/70":"bg-white/[.07]")}/>)}</div><div className="flex gap-2"><button className="secondary-btn flex-1 text-xs" onClick={removeWater} disabled={!signedIn||water===0}>Geri al</button><button className="primary-btn flex-1 text-xs" onClick={addWater} disabled={!signedIn}>+ 250 ml su</button></div></section>
       </div>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <section className="glass rounded-[24px] p-5"><div className="flex items-center gap-3"><div className="rounded-xl bg-emerald-300/10 p-2 text-emerald-200"><HeartPulse size={18}/></div><div><h2 className="font-semibold">Vitamin & mineral takibi</h2><p className="text-xs text-slate-500">Mikro besin görünümü, besin kayıtlarıyla açılacak.</p></div></div><div className="mt-4 flex items-center justify-between rounded-xl border border-white/[.06] bg-white/[.025] p-3 text-xs"><span className="text-slate-400">Bugünkü kayıtlar veritabanından yüklenir</span><span className="text-emerald-200">Hazırlanıyor</span></div></section>
+        <section className="glass rounded-[24px] p-5"><div className="flex items-center gap-3"><div className="rounded-xl bg-emerald-300/10 p-2 text-emerald-200"><HeartPulse size={18}/></div><div><h2 className="font-semibold">Vitamin & mineral takibi</h2><p className="text-xs text-slate-500">14 vitamin ve mineral için günlük alım yüzdeleri.</p></div></div><Link href="/insights" className="secondary-btn mt-4 flex w-full items-center justify-between text-sm">Mikro besinleri ve haftalık grafikleri aç <ArrowRight size={16}/></Link></section>
         <section className="glass rounded-[24px] p-5"><div className="flex items-center gap-3"><div className="rounded-xl bg-violet-300/10 p-2 text-violet-200"><Utensils size={18}/></div><div><h2 className="font-semibold">Öğün günlüğü</h2><p className="text-xs text-slate-500">Besin kayıtları günlük kalori ve makro toplamlarına yansır.</p></div></div><Link href="/food/add" className="secondary-btn mt-4 flex w-full items-center justify-between text-sm">Öğün ekle <ArrowRight size={16}/></Link></section>
       </div>
       <footer className="flex flex-col items-center justify-between gap-2 py-9 text-[11px] text-slate-600 sm:flex-row"><span>FitApp · Soft Lunar Glass</span><span>Verilerin kontrolü sende. İlerlemen sana ait.</span></footer>
