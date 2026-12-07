@@ -25,6 +25,8 @@ export default function AddFoodPage() {
   const [fat,setFat] = useState("0");
   const [fiber,setFiber] = useState("");
   const [sugar,setSugar] = useState("");
+  const [baseAmount,setBaseAmount] = useState(100);
+  const [baseNutrients,setBaseNutrients] = useState({ calories:0, protein:0, carbs:0, fat:0, fiber:0, sugar:0 });
   const [query,setQuery] = useState("");
   const [barcode,setBarcode] = useState("");
   const [products,setProducts] = useState<Product[]>([]);
@@ -99,23 +101,64 @@ export default function AddFoodPage() {
   }
 
   function chooseProduct(product:Product) {
-    setSelected(product); setName(product.name); setUnit("g"); setAmount("100");
-    setCalories(String(product.per100g.calories)); setProtein(String(product.per100g.protein));
-    setCarbs(String(product.per100g.carbs)); setFat(String(product.per100g.fat));
-    setFiber(String(product.per100g.fiber)); setSugar(String(product.per100g.sugar));
-    setProducts([]); setSearchError(""); setError("");
+    const nutrients = {
+      calories: product.per100g.calories || 0,
+      protein: product.per100g.protein || 0,
+      carbs: product.per100g.carbs || 0,
+      fat: product.per100g.fat || 0,
+      fiber: product.per100g.fiber || 0,
+      sugar: product.per100g.sugar || 0,
+    };
+    setSelected(product);
+    setName(product.name);
+    setUnit("g");
+    setAmount("100");
+    setBaseAmount(100);
+    setBaseNutrients(nutrients);
+    setCalories(String(nutrients.calories));
+    setProtein(String(nutrients.protein));
+    setCarbs(String(nutrients.carbs));
+    setFat(String(nutrients.fat));
+    setFiber(String(nutrients.fiber));
+    setSugar(String(nutrients.sugar));
+    setProducts([]);
+    setSearchError("");
+    setError("");
   }
 
   function changeAmount(value:string) {
     setAmount(value);
-    if (!selected) return;
-    const factor = Math.max(0,Number(value)||0)/100;
-    setCalories(String(Math.round(selected.per100g.calories*factor*10)/10));
-    setProtein(String(Math.round(selected.per100g.protein*factor*10)/10));
-    setCarbs(String(Math.round(selected.per100g.carbs*factor*10)/10));
-    setFat(String(Math.round(selected.per100g.fat*factor*10)/10));
-    setFiber(String(Math.round(selected.per100g.fiber*factor*10)/10));
-    setSugar(String(Math.round(selected.per100g.sugar*factor*10)/10));
+    const nextAmount = Number(value);
+    if (!Number.isFinite(nextAmount) || nextAmount <= 0 || baseAmount <= 0) return;
+    const factor = nextAmount / baseAmount;
+    const scale = (n:number) => String(Math.round(n * factor * 10) / 10);
+    setCalories(scale(baseNutrients.calories));
+    setProtein(scale(baseNutrients.protein));
+    setCarbs(scale(baseNutrients.carbs));
+    setFat(scale(baseNutrients.fat));
+    setFiber(scale(baseNutrients.fiber));
+    setSugar(scale(baseNutrients.sugar));
+  }
+
+  function changeNutrient(key:keyof typeof baseNutrients, value:string, setter:(v:string)=>void) {
+    setter(value);
+    const currentAmount = Number(amount);
+    const numeric = Number(value);
+    if (!Number.isFinite(currentAmount) || currentAmount <= 0 || !Number.isFinite(numeric)) return;
+    setBaseAmount(currentAmount);
+    setBaseNutrients(previous => ({...previous, [key]:numeric}));
+  }
+
+  function changeUnit(value:string) {
+    setUnit(value);
+    if (selected) {
+      setSelected(null);
+      setBaseAmount(Number(amount) || 100);
+      setBaseNutrients({
+        calories:Number(calories)||0, protein:Number(protein)||0, carbs:Number(carbs)||0,
+        fat:Number(fat)||0, fiber:Number(fiber)||0, sugar:Number(sugar)||0
+      });
+    }
   }
 
   async function save(e:React.FormEvent) {
@@ -177,11 +220,11 @@ export default function AddFoodPage() {
           <div className="grid gap-4 sm:grid-cols-3">
             <div><label className="mb-2 block text-sm text-slate-300">Öğün</label><select className="field" value={meal} onChange={e=>setMeal(e.target.value)}><option value="breakfast">Kahvaltı</option><option value="lunch">Öğle</option><option value="dinner">Akşam</option><option value="snack">Atıştırmalık</option></select></div>
             <div><label className="mb-2 block text-sm text-slate-300">Miktar</label><input className="field" type="number" min="0.1" step="0.1" required value={amount} onChange={e=>changeAmount(e.target.value)}/></div>
-            <div><label className="mb-2 block text-sm text-slate-300">Birim</label><select className="field" value={unit} onChange={e=>setUnit(e.target.value)}><option value="g">Gram</option><option value="ml">Mililitre</option><option value="piece">Adet</option></select></div>
+            <div><label className="mb-2 block text-sm text-slate-300">Birim</label><select className="field" value={unit} onChange={e=>changeUnit(e.target.value)}><option value="g">Gram</option><option value="ml">Mililitre</option><option value="piece">Adet</option></select></div>
           </div>
-          <div><p className="mb-3 text-sm font-medium text-slate-200">Girilen miktarın besin değerleri</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {([["Kalori (kcal)",calories,setCalories],["Protein (g)",protein,setProtein],["Karbonhidrat (g)",carbs,setCarbs],["Yağ (g)",fat,setFat],["Lif (g)",fiber,setFiber],["Şeker (g)",sugar,setSugar]] as const).map(([label,value,setter])=><div key={label}><label className="mb-2 block text-xs text-slate-400">{label}</label><input className="field" type="number" min="0" step="0.1" value={value} onChange={e=>{setter(e.target.value);setSelected(null);}}/></div>)}
-          </div><p className="mt-2 text-xs text-slate-500">{selected?"Değerler Open Food Facts verisinden, seçtiğin miktara göre ölçeklendi.":"Değerleri ürün etiketi veya güvenilir besin kaynağından seçtiğin miktara göre gir."}</p></div>
+          <div><p className="mb-1 text-sm font-medium text-slate-200">Girilen miktarın besin değerleri</p><p className="mb-3 text-xs text-slate-500">Miktarı değiştirdiğinde tüm değerler otomatik yeniden hesaplanır.</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([["Kalori (kcal)",calories,setCalories],["Protein (g)",protein,setProtein],["Karbonhidrat (g)",carbs,setCarbs],["Yağ (g)",fat,setFat],["Lif (g)",fiber,setFiber],["Şeker (g)",sugar,setSugar]] as const).map(([label,value,setter])=><div key={label}><label className="mb-2 block text-xs text-slate-400">{label}</label><input className="field" type="number" min="0" step="0.1" value={value} onChange={e=>{setSelected(null);changeNutrient(label.startsWith("Kalori")?"calories":label.startsWith("Protein")?"protein":label.startsWith("Karbonhidrat")?"carbs":label.startsWith("Yağ")?"fat":label.startsWith("Lif")?"fiber":"sugar",e.target.value,setter);}}/></div>)}
+          </div><p className="mt-2 text-xs text-slate-500">{selected?"Open Food Facts verileri 100 g baz alınarak seçtiğin gramaja göre hesaplanır.":"Manuel değerler mevcut miktara bağlanır; miktarı artırıp azalttığında besin değerleri aynı oranda değişir."}</p></div>
           {error&&<p role="alert" className="text-sm text-rose-300">{error}</p>}
           <button disabled={busy||!userId} className="primary-btn flex w-full items-center justify-center gap-2 disabled:opacity-50"><Save size={16}/>{busy?"Kaydediliyor…":"Besini kaydet"}</button>
         </form>
