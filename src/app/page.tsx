@@ -21,7 +21,11 @@ export default function Home() {
   const [mealLogs,setMealLogs] = useState<MealLog[]>([]);
   const [deletingMeal,setDeletingMeal] = useState<string|null>(null);
   const [showGoal,setShowGoal] = useState(false);
-  const [goal,setGoal] = useState(2000);\n  const [goalProtein,setGoalProtein] = useState(120);\n  const [goalCarbs,setGoalCarbs] = useState(250);\n  const [goalFat,setGoalFat] = useState(65);\n  const [macroEdited,setMacroEdited] = useState(false);
+  const [goal,setGoal] = useState(2000);
+  const [goalProtein,setGoalProtein] = useState(120);
+  const [goalCarbs,setGoalCarbs] = useState(250);
+  const [goalFat,setGoalFat] = useState(65);
+  const [macroEdited,setMacroEdited] = useState(false);
   const [todayLabel,setTodayLabel] = useState("");
   const [notice,setNotice] = useState("");
   useEffect(() => {
@@ -54,7 +58,10 @@ export default function Home() {
   const remaining = Math.max(0,target-calories);
   const pct = Math.min(100,Math.round(calories/Math.max(1,target)*100));
   const goalInfo = useMemo(()=>getGoalDetails(profile.tdee ?? 2650,target),[profile.tdee,target]);
+  const macroKcal=goalProtein*4+goalCarbs*4+goalFat*9;
   async function saveGoal() {
+    if([goalProtein,goalCarbs,goalFat].some(v=>!Number.isFinite(v)||v<0||v>1000)||goalProtein===0||goalFat===0){setNotice("Makro hedeflerini kontrol et.");return;}
+    if(Math.abs(macroKcal-goal)>Math.max(100,goal*.15)){setNotice("Makroların kalorisi hedefinden çok uzak. Gramları düzenle.");return;}
     const supabase=createClient();
     if (supabase && signedIn) {
       const {data:userData}=await supabase.auth.getUser();
