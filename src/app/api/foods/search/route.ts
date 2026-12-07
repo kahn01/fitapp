@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { nutrientInfo, nutrientToCanonical, type NutrientKey } from "@/lib/nutrients";
 
 const FIELDS = "code,product_name,brands,image_front_small_url,nutriments,quantity,serving_size";
+const SEARCH_FIELDS = FIELDS.split(",");
 type OffProduct = Record<string, unknown>;
 const nutrientFields: [NutrientKey, string][] = [
   ["vitamin_a","vitamin-a_100g"],["vitamin_c","vitamin-c_100g"],["vitamin_d","vitamin-d_100g"],
@@ -39,32 +40,111 @@ function normalize(product: OffProduct) {
   };
 }
 
+function extractHits(payload: Record<string, unknown>): OffProduct[] {
+  const hits = payload.hits;
+  const list = Array.isArray(hits)
+    ? hits
+    : typeof hits === "object" && hits !== null && Array.isArray((hits as Record<string, unknown>).hits)
+      ? (hits as Record<string, unknown>).hits as unknown[]
+      : [];
+  return list.map((hit) => {
+    if (typeof hit !== "object" || hit === null) return null;
+    const item = hit as Record<string, unknown>;
+    const source = typeof item._source === "object" && item._source !== null
+      ? item._source as Record<string, unknown>
+      : typeof item.document === "object" && item.document !== null
+        ? item.document as Record<string, unknown>
+        : item;
+    return source;
+  }).filter((item): item is OffProduct => item !== null);
+}
+
+async function searchByText(q: string): Promise<OffProduct[]> {
+  const headers = {
+    "Content-Type": "application/json",
+    "User-Agent": "FitApp/0.2 (nutrition tracking app)",
+  };
+
+  // Search-a-licious is the current full-text search service.
+  try {
+    const response = await fetch("https://search.openfoodfacts.org/search", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        q,
+        page: 1,
+        page_size: 12,
+        langs: ["tr", "en"],
+        fields: SEARCH_FIELDS,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.ok) {
+      const payload: unknown = await response.json();
+      if (typeof payload === "object" && payload !== null) {
+        const products = extractHits(payload as Record<string, unknown>)
+          .filter((item) => Boolean(item.product_name) && Boolean(item.code));
+        return products;
+      }
+      throw new Error("Search-a-licious returned an invalid response");
+    }
+    console.error("[foods/search] Search-a-licious HTTP", response.status);
+  } catch (error) {
+    console.error("[foods/search] Search-a-licious failed", error);
+  }
+
+  // Keep the legacy endpoint as a temporary fallback while OFF completes its search migration.
+  const legacyUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12&fields=${FIELDS}`;
+  const fallback = await fetch(legacyUrl, {
+    headers: { "User-Agent": headers["User-Agent"] },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!fallback.ok) {
+    console.error("[foods/search] Legacy Open Food Facts HTTP", fallback.status);
+    throw new Error(`Open Food Facts search failed: HTTP ${fallback.status}`);
+  }
+  const payload: unknown = await fallback.json();
+  if (typeof payload !== "object" || payload === null) return [];
+  const raw = (payload as Record<string, unknown>).products;
+  return Array.isArray(raw)
+    ? raw.filter((item): item is OffProduct => typeof item === "object" && item !== null)
+      .filter((item) => Boolean(item.product_name) && Boolean(item.code))
+    : [];
+}
+
 export async function GET(request:NextRequest) {
   const q=(request.nextUrl.searchParams.get("q")??"").trim().slice(0,100);
   const barcode=(request.nextUrl.searchParams.get("barcode")??"").replace(/[^0-9]/g,"").slice(0,14);
   if(!q&&!barcode)return NextResponse.json({error:"Ürün adı veya barkod gir."},{status:400});
-  const base="https://world.openfoodfacts.org";
-  const url=barcode
-    ? `${base}/api/v2/product/${barcode}.json?fields=${FIELDS}`
-    : `${base}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=12&fields=${FIELDS}`;
+
   try {
-    const response=await fetch(url,{
-      headers:{"User-Agent":"FitApp/0.1 (nutrition tracking app)"},
-      next:{revalidate:barcode?3600:300},signal:AbortSignal.timeout(8000)
-    });
-    if(!response.ok)return NextResponse.json({error:"Besin veritabanı şu anda yanıt vermiyor."},{status:502});
-    const data:unknown=await response.json();
-    if(typeof data!=="object"||data===null)return NextResponse.json({products:[]});
-    const payload=data as Record<string,unknown>;
-    if(barcode) {
-      if(payload.status!==1||typeof payload.product!=="object"||payload.product===null)return NextResponse.json({products:[]});
-      return NextResponse.json({products:[normalize(payload.product as OffProduct)]});
+    if (barcode) {
+      const url = `https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=${FIELDS}`;
+      const response = await fetch(url, {
+        headers: { "User-Agent": "FitApp/0.2 (nutrition tracking app)" },
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) {
+        console.error("[foods/search] Barcode lookup HTTP", response.status);
+        return NextResponse.json({error:"Barkod veritabanı şu anda yanıt vermiyor."},{status:502});
+      }
+      const payload: unknown = await response.json();
+      if (typeof payload !== "object" || payload === null) return NextResponse.json({products:[]});
+      const data = payload as Record<string, unknown>;
+      if (data.status !== 1 || typeof data.product !== "object" || data.product === null) {
+        return NextResponse.json({products:[]});
+      }
+      return NextResponse.json({products:[normalize(data.product as OffProduct)]});
     }
-    const raw=Array.isArray(payload.products)?payload.products:[];
-    const products=raw.filter((item):item is OffProduct=>typeof item==="object"&&item!==null)
-      .filter(item=>Boolean(item.product_name)&&Boolean(item.code)).map(normalize);
-    return NextResponse.json({products});
-  } catch {
-    return NextResponse.json({error:"Ürün araması zaman aşımına uğradı. Tekrar dene."},{status:504});
+
+    const raw = await searchByText(q);
+    return NextResponse.json({
+      products: raw.map(normalize),
+      source: "openfoodfacts",
+    }, { headers: { "Cache-Control": "s-maxage=60, stale-while-revalidate=300" } });
+  } catch (error) {
+    console.error("[foods/search] Request failed", error);
+    return NextResponse.json({error:"Besin veritabanına şu anda ulaşılamıyor. Biraz sonra tekrar dene."},{status:502});
   }
 }
