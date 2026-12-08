@@ -48,7 +48,7 @@ export default function AuthPage() {
             password,
             options: {
               data: { full_name: name.trim() },
-              emailRedirectTo: `${window.location.origin}/auth/callback?next=/profile`,
+              emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
             },
           })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -70,8 +70,11 @@ export default function AuthPage() {
 
       setFeedback({ type: "success", text: mode === "login" ? "Giriş başarılı. Hesabın açılıyor…" : "Hesabın oluşturuldu ve giriş yapıldı. Yönlendiriliyorsun…" });
       const requestedNext = new URLSearchParams(window.location.search).get("next");
-      const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/profile";
-      window.setTimeout(() => router.replace(nextPath), 900);
+      const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
+      window.setTimeout(() => {
+        router.replace(nextPath);
+        router.refresh();
+      }, 300);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Bilinmeyen bağlantı hatası";
       setFeedback({ type: "error", text: friendlyAuthError(message) });
