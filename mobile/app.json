@@ -1,1 +1,20 @@
-{"expo":{"name":"FitApp","slug":"fitapp","scheme":"fitapp","version":"1.0.0","orientation":"portrait","userInterfaceStyle":"dark","newArchEnabled":true,"plugins":["expo-router"],"ios":{"supportsTablet":true,"bundleIdentifier":"com.kaan.fitapp"},"android":{"package":"com.kaan.fitapp"}}}
+{
+  "expo": {
+    "name": "FitApp",
+    "slug": "fitapp",
+    "scheme": "fitapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-router"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kaan.fitapp"
+    },
+    "android": {
+      "package": "com.kaan.fitapp"
+    }
+  }
+}
