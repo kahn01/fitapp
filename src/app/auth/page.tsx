@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Moon, Sparkles, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -27,7 +26,6 @@ export default function AuthPage() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const router = useRouter();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -68,13 +66,21 @@ export default function AuthPage() {
         return;
       }
 
+      // Confirm that the browser can read the newly-created session before navigating.
+      // A full document navigation avoids stale App Router state on mobile browsers.
+      const { data: verifiedUser, error: verificationError } = await supabase.auth.getUser();
+      if (verificationError || !verifiedUser.user) {
+        setFeedback({
+          type: "error",
+          text: "Giriş yanıtı alındı ancak oturum doğrulanamadı. Sayfayı yenileyip tekrar dene.",
+        });
+        return;
+      }
+
       setFeedback({ type: "success", text: mode === "login" ? "Giriş başarılı. Hesabın açılıyor…" : "Hesabın oluşturuldu ve giriş yapıldı. Yönlendiriliyorsun…" });
       const requestedNext = new URLSearchParams(window.location.search).get("next");
       const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
-      window.setTimeout(() => {
-        router.replace(nextPath);
-        router.refresh();
-      }, 300);
+      window.location.replace(nextPath);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Bilinmeyen bağlantı hatası";
       setFeedback({ type: "error", text: friendlyAuthError(message) });
