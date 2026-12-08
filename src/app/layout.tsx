@@ -3,9 +3,9 @@ import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
 
 export const metadata: Metadata = {
-  title: "FitApp | Beslenmeni keşfet",
-  description: "Kalori, makro ve mikro besin takibini tek yerde yönet.",
-  applicationName: "FitApp"
+  title: "FITAPP | Move with intent",
+  description: "Antrenmanını, beslenmeni ve gelişimini tek bir yerde takip et.",
+  applicationName: "FITAPP"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
