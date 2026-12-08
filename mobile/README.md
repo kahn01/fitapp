@@ -35,9 +35,15 @@ The existing Next.js app remains at the repository root. Both clients use the sa
 
 The mobile CI workflow runs Expo Doctor, Android and iOS JavaScript exports, and TypeScript checks on every mobile change.
 
+## Android test APK
+
+Every push that changes `mobile/**` starts the **Build FitApp Android APK** workflow. It generates an installable, debug-signed APK and stores it as the `fitapp-android-debug` workflow artifact for 14 days. You can also start it manually from GitHub Actions. Download the artifact ZIP, extract `app-debug.apk`, and install it on an Android device. Android may ask you to allow installation from the browser or file manager.
+
+This APK is for device testing, not Google Play release. A production AAB and Play signing setup are a separate release step.
+
 ## Native builds
 
-Install EAS CLI and sign in to an Expo account:
+For cloud preview and production builds, install EAS CLI and sign in to an Expo account:
 
 ```bash
 npm install --global eas-cli

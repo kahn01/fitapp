@@ -20,7 +20,11 @@
       "bundleIdentifier": "com.kaan.fitapp"
     },
     "android": {
-      "package": "com.kaan.fitapp"
+      "package": "com.kaan.fitapp",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#090D0A"
+      }
     }
   }
 }

@@ -1,0 +1,65 @@
+name: Build FitApp Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build installable Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install JavaScript dependencies
+        run: npm install
+
+      - name: Install compatible Expo native dependencies
+        run: npx expo install --fix
+
+      - name: Configure public app environment
+        run: |
+          cat > .env <<'EOF'
+          EXPO_PUBLIC_SUPABASE_URL=https://srzlksqeuvojnkwvcnxy.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_7ASZndnBSyimuyQzMOnRAQ_y6oQeQ4t
+          EXPO_PUBLIC_API_BASE_URL=https://fitapp-kahn01s-projects.vercel.app
+          EOF
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitapp-android-debug
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
