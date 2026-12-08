@@ -6,7 +6,7 @@ Native Android and iOS client built with Expo SDK 58, React Native 0.88 and Expo
 
 1. Install Node.js 22.13 or newer.
 2. Copy `.env.example` to `.env`.
-3. Set the existing FitApp Supabase URL and public anon/publishable key. Keep service-role keys out of the mobile app.
+3. Set the existing FitApp Supabase URL and public anon/publishable key. Never put a Supabase service-role key in a mobile app.
 4. Run:
 
 ```bash
@@ -15,18 +15,25 @@ npx expo install --fix
 npx expo start
 ```
 
-## Current functionality
+## Implemented mobile features
 
 - Persistent Supabase authentication and protected navigation.
-- Dark charcoal / electric lime interface.
+- Dark charcoal / electric lime design system with native bottom tabs.
 - Dashboard with daily calories, macros and water logging.
 - Turkish food search through the existing FitApp food API, portion scaling and manual food entries.
-- Workout templates, editable reps/weights, set completion and session history.
+- Workout templates, editable reps and weights, set completion and workout history.
 - Cardio logging for walking, running, cycling, swimming, rowing and elliptical.
-- Body measurement entry and history.
+- Body measurement entry, history and private progress photo uploads.
+- Habit tracking, sleep logging and daily energy / mood / soreness / stress check-ins.
+- AI coach connected to the existing FitApp coach API.
+- 30-day activity and nutrition report.
 - Profile and sign out.
 
-The existing Next.js app remains at the repository root. Both clients use the same Supabase project and accounts.
+The existing Next.js app remains at the repository root. Both clients use the same Supabase project, user accounts and private progress-photo bucket.
+
+## Verification
+
+The mobile CI workflow runs Expo Doctor, Android and iOS JavaScript exports, and TypeScript checks on every mobile change.
 
 ## Native builds
 
