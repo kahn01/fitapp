@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nutrientInfo, nutrientToCanonical, type NutrientKey } from "@/lib/nutrients";
-import { getTurkishFoodLabel } from "@/lib/food-localization";
+import { expandFoodQueries, getTurkishFoodLabel } from "@/lib/food-localization";
 
 const FIELDS = "code,product_name,brands,image_front_small_url,nutriments,quantity,serving_size";
 const SEARCH_FIELDS = FIELDS.split(",");
@@ -24,28 +24,6 @@ const nutrientFields: [NutrientKey, string][] = [
 const USDA_NUTRIENTS: Record<string, string> = {
   calories: "1008", protein: "1003", carbs: "1005", fat: "1004", fiber: "1079", sugar: "2000",
 };
-const TURKISH_FOOD_ALIASES: Array<{ match: RegExp; queries: string[] }> = [
-  { match: /^(haslanmis|haslama) tavuk( gogsu)?$/, queries: ["chicken breast meat cooked stewed", "chicken breast cooked"] },
-  { match: /^(haslanmis|haslama) yumurta$/, queries: ["egg whole cooked hard-boiled"] },
-  { match: /^(haslanmis|haslama) yumurta beyazi$/, queries: ["egg white cooked"] },
-  { match: /^tavuk( gogsu)?$/, queries: ["chicken breast meat cooked"] },
-  { match: /^yumurta$/, queries: ["egg whole cooked hard-boiled"] },
-  { match: /^(pirinc pilavi|pilav)$/, queries: ["rice white long-grain cooked"] },
-  { match: /^yulaf( ezmesi)?$/, queries: ["oats cooked"] },
-];
-
-function foldTurkish(value: string) {
-  return value.toLocaleLowerCase("tr-TR")
-    .replace(/ı/g, "i").replace(/İ/g, "i")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function expandedQueries(q: string) {
-  const folded = foldTurkish(q);
-  const alias = TURKISH_FOOD_ALIASES.find(item => item.match.test(folded));
-  return alias ? alias.queries : [q];
-}
 
 function normalize(product: OffProduct) {
   const n = typeof product.nutriments === "object" && product.nutriments !== null
@@ -177,7 +155,7 @@ export async function GET(request:NextRequest) {
       return NextResponse.json({products:[normalize(data.product as OffProduct)]});
     }
 
-    const queries=expandedQueries(q);
+    const queries=expandFoodQueries(q);
     const [offProducts,usdaFoods]=await Promise.all([searchOpenFoodFacts(q),searchUSDA(queries)]);
     const usda=usdaFoods.map(normalizeUSDA);
     const off=offProducts.map(normalize);
