@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X, Star, Camera, CameraOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { readLogDate, toLocalDate } from "@/lib/dates";
-import { BrowserMultiFormatReader } from "@zxing/browser";
 
 type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
 type RecentFood = { id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; vitamins:Record<string,{value:number;unit:string}>; source:string|null; external_id:string|null; brand:string|null; image_url:string|null };
@@ -50,6 +49,7 @@ export default function AddFoodPage() {
   const [scanning,setScanning] = useState(false);
   const [scanError,setScanError] = useState("");
   const videoRef = useRef<HTMLVideoElement|null>(null);
+  const searchCache = useRef(new Map<string, Product[]>());
 
   function inferPieceWeight(foodName:string):number|null {
     const value=foodName.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
@@ -94,10 +94,13 @@ export default function AddFoodPage() {
     if(!scanning)return;
     let active=true;
     let controls:{stop:()=>void}|undefined;
-    const reader=new BrowserMultiFormatReader();
+    let reader: import("@zxing/browser").BrowserMultiFormatReader | undefined;
     async function start(){
       try{
         const video=videoRef.current;if(!video)return;
+        const { BrowserMultiFormatReader } = await import("@zxing/browser");
+        if (!active) return;
+        reader = new BrowserMultiFormatReader();
         controls=await reader.decodeFromVideoDevice(undefined,video,async(result)=>{
           if(!result||!active)return;
           const value=result.getText();
@@ -124,6 +127,15 @@ export default function AddFoodPage() {
       return;
     }
 
+    const cacheKey = term.toLocaleLowerCase("tr-TR");
+    const cached = searchCache.current.get(cacheKey);
+    if (cached) {
+      setProducts(cached);
+      setSearchError(cached.length ? "" : "Eşleşen besin bulunamadı. Farklı yazımla ara veya manuel kayıt yap.");
+      setSearching(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true);
@@ -132,12 +144,14 @@ export default function AddFoodPage() {
         const params = new URLSearchParams({ q: term });
         const response = await fetch("/api/foods/search?" + params.toString(), {
           signal: controller.signal,
-          cache: "no-store",
+          cache: "force-cache",
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Arama başarısız.");
-        setProducts(data.products || []);
-        setSearchError(data.products?.length ? "" : "Eşleşen besin bulunamadı. Farklı yazımla ara veya manuel kayıt yap.");
+        const found = (data.products || []) as Product[];
+        searchCache.current.set(cacheKey, found);
+        setProducts(found);
+        setSearchError(found.length ? "" : "Eşleşen besin bulunamadı. Farklı yazımla ara veya manuel kayıt yap.");
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         setProducts([]);
@@ -145,7 +159,7 @@ export default function AddFoodPage() {
       } finally {
         if (!controller.signal.aborted) setSearching(false);
       }
-    }, 350);
+    }, 250);
 
     return () => {
       window.clearTimeout(timer);
@@ -157,6 +171,7 @@ export default function AddFoodPage() {
     e.preventDefault();
     const term = byBarcode ? barcode.trim() : query.trim();
     if (!term) return;
+    if (!byBarcode) return; // Text search is debounced and cached by the query effect.
     setSearching(true); setSearchError(""); setProducts([]);
     try {
       const params = new URLSearchParams(byBarcode ? {barcode:term} : {q:term});

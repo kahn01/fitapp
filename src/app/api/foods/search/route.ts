@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nutrientInfo, nutrientToCanonical, type NutrientKey } from "@/lib/nutrients";
+import { getTurkishFoodLabel } from "@/lib/food-localization";
 
 const FIELDS = "code,product_name,brands,image_front_small_url,nutriments,quantity,serving_size";
 const SEARCH_FIELDS = FIELDS.split(",");
@@ -92,7 +93,7 @@ function normalizeUSDA(food: USDAFood) {
     if (value > 0) vitamins[info.key] = { value, unit: info.unit };
   }
   return {
-    code:String(food.fdcId), name:String(food.description??"").trim(), brand:String(food.brandOwner??"").trim(),
+    code:String(food.fdcId), name:String(food.description??"").trim(), originalName:String(food.description??"").trim(), brand:String(food.brandOwner??"").trim(),
     image:null, quantity:"", servingSize:"", source:"usda",
     per100g:{
       calories:find(USDA_NUTRIENTS.calories), protein:find(USDA_NUTRIENTS.protein), carbs:find(USDA_NUTRIENTS.carbs),
@@ -180,7 +181,9 @@ export async function GET(request:NextRequest) {
     const [offProducts,usdaFoods]=await Promise.all([searchOpenFoodFacts(q),searchUSDA(queries)]);
     const usda=usdaFoods.map(normalizeUSDA);
     const off=offProducts.map(normalize);
-    const combined=[...usda,...off];
+    const combined=[...usda,...off].map(item => item.source === "usda"
+      ? { ...item, name: getTurkishFoodLabel(q, item.name), originalName: item.name }
+      : item);
     const unique=new Map<string,typeof combined[number]>();
     for(const item of combined){
       const key=(item.source==="usda"?"usda:":"off:")+item.code;
