@@ -19,7 +19,7 @@ export function BottomNav() {
   return (
     <>
       <div aria-hidden className="h-24 sm:hidden" />
-      <nav aria-label="Ana gezinme" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:fixed sm:top-0 sm:bottom-auto sm:px-6 sm:pb-0 sm:pt-4">
+      <nav aria-label="Ana gezinme" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:sticky sm:top-0 sm:bottom-auto sm:px-6 sm:pb-0 sm:pt-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between rounded-[19px] border border-[#29382d] bg-[#111912]/95 p-1.5 shadow-[0_12px_38px_rgba(0,0,0,.38)] backdrop-blur-xl sm:rounded-2xl sm:border-[#26352b] sm:bg-[#0d130f]/90 sm:px-3 sm:py-2">
           <Link href="/" className="hidden items-center gap-2.5 px-3 sm:flex">
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#c5ff3d] text-[#101609]"><Flame size={17} strokeWidth={2.6}/></span>
