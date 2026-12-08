@@ -89,7 +89,10 @@ main > div { position:relative; }
 .food-result { animation:food-result-in .2s ease both; transition:border-color .18s ease,background .18s ease; }
 .food-result:hover { background:rgba(197,255,61,.045); }
 @keyframes food-result-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
-@media (min-width:640px) {\n  main { padding-top: 6.5rem !important; }\n}\n@media (max-width:639px) {
+@media (min-width:640px) {
+  main { padding-top: 6.5rem !important; }
+}
+@media (max-width:639px) {
   body { background:
     radial-gradient(ellipse at 100% -8%, rgba(197,255,61,.075), transparent 25rem),
     var(--bg); }
