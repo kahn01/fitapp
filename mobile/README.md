@@ -19,7 +19,8 @@ npx expo start
 
 - Persistent Supabase authentication and protected navigation.
 - Dark charcoal / electric lime design system with native bottom tabs.
-- Dashboard with daily calories, macros and water logging.
+- Dashboard with daily calorie balance, profile macro goals and a shortcut to add a meal.
+- Water logging in 250 or 500 ml increments. Undo removes the latest entry for the local day.
 - Turkish food search through the existing FitApp food API, portion scaling and manual food entries.
 - Workout templates, editable reps and weights, set completion and workout history.
 - Cardio logging for walking, running, cycling, swimming, rowing and elliptical.

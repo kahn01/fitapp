@@ -2,40 +2,133 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
-import { Activity, Dumbbell, Flame, Plus, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ChartNoAxesCombined,
+  ChevronDown,
+  Dumbbell,
+  LayoutDashboard,
+  LogOut,
+  RotateCcw,
+  Settings2,
+  UserRound,
+  Utensils,
+} from "lucide-react";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { resetDemo } from "@/lib/demo";
 
 const items = [
-  { href: "/", label: "Bugün", icon: Flame, match: (p: string) => p === "/" },
-  { href: "/food/add", label: "Beslenme", icon: Plus, match: (p: string) => p.startsWith("/food") },
-  { href: "/training", label: "Antrenman", icon: Dumbbell, match: (p: string) => p.startsWith("/training") },
-  { href: "/insights", label: "Gelişim", icon: Activity, match: (p: string) => p.startsWith("/insights") || p.startsWith("/progress") || p.startsWith("/habits") || p.startsWith("/coach") || p.startsWith("/reports") },
-  { href: "/profile", label: "Profil", icon: User, match: (p: string) => p.startsWith("/profile") },
+  { href: "/", label: "Genel bakış", icon: LayoutDashboard },
+  { href: "/food/add", label: "Beslenme", icon: Utensils },
+  { href: "/training", label: "Antrenman", icon: Dumbbell },
+  { href: "/insights", label: "Gelişim", icon: ChartNoAxesCombined },
 ];
 
 export function BottomNav() {
-  const pathname = usePathname() ?? "/";
+  const pathname = usePathname();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const [error, setError] = useState(false);
+  const demo = !isSupabaseConfigured();
+  useEffect(() => {
+    function close() {
+      if (menu.current) menu.current.open = false;
+    }
+    function outside(e: MouseEvent) {
+      if (!menu.current?.contains(e.target as Node)) close();
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    close();
+    document.addEventListener("click", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("click", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [pathname]);
+
   if (pathname.startsWith("/auth")) return null;
+  async function signOut() {
+    const sb = createClient();
+    if (!sb) return;
+    const result = await sb.auth.signOut();
+    if (result.error) {
+      setError(true);
+      return;
+    }
+    window.location.replace("/auth");
+  }
+
   return (
-    <>
-      <div aria-hidden className="h-24 sm:hidden" />
-      <nav aria-label="Ana gezinme" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:sticky sm:top-0 sm:bottom-auto sm:px-6 sm:pb-0 sm:pt-4">
-        <div className="mx-auto flex max-w-3xl items-center justify-between rounded-[19px] border border-[#29382d] bg-[#111912]/95 p-1.5 shadow-[0_12px_38px_rgba(0,0,0,.38)] backdrop-blur-xl sm:rounded-2xl sm:border-[#26352b] sm:bg-[#0d130f]/90 sm:px-3 sm:py-2">
-          <Link href="/" className="hidden items-center gap-2.5 px-3 sm:flex">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#c5ff3d] text-[#101609]"><Flame size={17} strokeWidth={2.6}/></span>
-            <span className="text-sm font-black tracking-[-.06em] text-white">FIT<span className="text-[#c5ff3d]">APP</span><span className="ml-2 align-middle text-[9px] font-semibold tracking-[.18em] text-[#718075]">MOVE WITH INTENT</span></span>
-          </Link>
-          <div className="flex flex-1 items-center justify-between gap-1 sm:flex-initial sm:gap-1">
-            {items.map(({ href, label, icon: Icon, match }) => {
-              const active = match(pathname);
-              return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={"relative flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-medium transition-colors duration-200 sm:flex-row sm:flex-initial sm:gap-2 sm:px-3 sm:py-2.5 sm:text-xs " + (active ? "text-[#c5ff3d]" : "text-slate-500 hover:text-slate-200")}>
-                {active && <motion.span layoutId="bottom-nav-pill" className="absolute inset-0 rounded-2xl border border-[#c5ff3d]/20 bg-[#c5ff3d]/[.09]" transition={{ type: "spring", stiffness: 380, damping: 30 }} />}
-                <Icon size={18} className="relative" strokeWidth={active ? 2.5 : 1.9}/><span className="relative">{label}</span>
-              </Link>;
-            })}
+    <header className="app-header">
+      <div className="app-bar">
+        <Link href="/" className="brand" aria-label="FitApp ana sayfa">
+          <svg width="34" height="34" viewBox="0 0 36 34" fill="currentColor" aria-hidden="true">
+            <path d="M10 2H36L31 10H5ZM4 14H28L23 22H14L8 32H0L9 17H2Z" />
+          </svg>
+          <strong>
+            Fit<span>App</span>
+          </strong>
+        </Link>
+        <nav aria-label="Ana gezinme">
+          {items.map(({ href, label, icon: Icon }) => {
+            const active =
+              href === "/food/add"
+                ? pathname.startsWith("/food")
+                : href === "/insights"
+                  ? ["/insights", "/progress", "/habits", "/reports", "/coach"].includes(pathname)
+                  : href === pathname;
+            return (
+              <Link key={href} href={href} aria-current={active ? "page" : undefined}>
+                <Icon size={18} />
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+        <details ref={menu} className="account-menu">
+          <summary aria-label="Hesap menüsü">
+            {demo && <span className="demo-label">Demo modu</span>}
+            <span className="account-icon">{demo ? "DK" : <UserRound size={19} />}</span>
+            <ChevronDown size={16} />
+          </summary>
+          <div>
+            {demo ? (
+              <>
+                <p>Örnek veriler bu sekmede saklanır. Sekmeyi kapattığında değişiklikler silinir.</p>
+                <button onClick={() => window.location.assign("/?goals=1")}>
+                  <Settings2 size={16} />
+                  Hedefleri düzenle
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm("Demo kayıtları başlangıç durumuna dönsün mü?")) {
+                      resetDemo();
+                      window.location.assign("/");
+                    }
+                  }}
+                >
+                  <RotateCcw size={16} />
+                  Demoyu sıfırla
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/profile">
+                  <UserRound size={16} />
+                  Profilim
+                </Link>
+                <button onClick={signOut}>
+                  <LogOut size={16} />
+                  Çıkış yap
+                </button>
+                {error && <p role="alert">Çıkış yapılamadı. Tekrar dene.</p>}
+              </>
+            )}
           </div>
-        </div>
-      </nav>
-    </>
+        </details>
+      </div>
+    </header>
   );
 }

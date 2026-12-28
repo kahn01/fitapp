@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Activity, ArrowLeft, Check, Clock3, Dumbbell, Plus, Save, Trash2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 type SetRow = { reps: string; weight: string; done: boolean };
 type ExerciseRow = { id: string; name: string; muscle: string; sets: SetRow[] };
-type SessionRow = { id: string; title: string; started_at: string; duration_minutes: number | null; exercises: ExerciseRow[] };
+type SessionRow = { id: string; title: string; started_at: string; duration_minutes: number | null; exercises: {sets:unknown[]}[] };
 const programTemplates = [
   { name: "Push", exercises: ["Chest Press Machine","Shoulder Press","Lateral Raise","Cable Triceps Pushdown"] },
   { name: "Pull", exercises: ["Lat Pulldown","Seated Row","Biceps Curl"] },
@@ -36,6 +36,7 @@ const blankExercise = (name: string, muscle: string): ExerciseRow => ({ id: uid(
 
 export default function TrainingPage() {
   const router = useRouter();
+  const demo = !isSupabaseConfigured();
   const [userId, setUserId] = useState<string | null>(null);
   const [title, setTitle] = useState("Antrenman");
   const [exercises, setExercises] = useState<ExerciseRow[]>([]);
@@ -51,7 +52,10 @@ export default function TrainingPage() {
     let active = true;
     (async () => {
       const sb = createClient();
-      if (!sb) { setError("Veritabanı bağlantısı bulunamadı."); return; }
+      if (!sb) {
+        setHistory(JSON.parse(sessionStorage.getItem("fitapp:demo:training") ?? "[]"));
+        return;
+      }
       const { data } = await sb.auth.getUser();
       if (!active) return;
       if (!data.user) { router.replace("/auth"); return; }
@@ -90,28 +94,39 @@ export default function TrainingPage() {
     setExercises(current => current.map(ex => ex.id === exerciseId ? { ...ex, sets: ex.sets.map((set, i) => i === index ? { ...set, ...patch } : set) } : ex));
   }
   async function finishWorkout() {
-    if (!userId || exercises.length === 0 || busy) return;
+    if ((!demo && !userId) || exercises.length === 0 || busy) return;
     const invalid = exercises.some(ex => ex.sets.some(set => !Number.isFinite(Number(set.reps)) || Number(set.reps) < 1 || (set.weight !== "" && (!Number.isFinite(Number(set.weight)) || Number(set.weight) < 0))));
     if (invalid) { setError("Setlerdeki tekrar ve ağırlık değerlerini kontrol et."); return; }
     const sb = createClient();
-    if (!sb) return;
     setBusy(true); setError("");
     const start = startedAt || new Date().toISOString();
     const duration = Math.max(1, Math.round((Date.now() - new Date(start).getTime()) / 60000));
-    const payload = exercises.map(({ id, ...exercise }) => ({ ...exercise, sets: exercise.sets.map(set => ({ reps: Number(set.reps), weight_kg: set.weight === "" ? null : Number(set.weight), completed: set.done })) }));
-    const { data, error: saveError } = await sb.from("workout_sessions").insert({ user_id: userId, title: title.trim() || "Antrenman", started_at: start, completed_at: new Date().toISOString(), duration_minutes: duration, exercises: payload }).select("id,title,started_at,duration_minutes,exercises").single();
+    const payload = exercises.map(({ name, muscle, sets }) => ({ name, muscle, sets: sets.map(set => ({ reps: Number(set.reps), weight_kg: set.weight === "" ? null : Number(set.weight), completed: set.done })) }));
+    const workout = {title:title.trim()||"Antrenman",started_at:start,completed_at:new Date().toISOString(),duration_minutes:duration,exercises:payload};
+    const { data, error: saveError } = sb
+      ? await sb.from("workout_sessions").insert({user_id:userId,...workout}).select("id,title,started_at,duration_minutes,exercises").single()
+      : {data:{...workout,id:uid()},error:null};
     setBusy(false);
     if (saveError) { setError("Antrenman kaydedilemedi: " + saveError.message); return; }
-    setHistory(current => [data as SessionRow, ...current].slice(0, 12));
+    const next = [data as SessionRow, ...history].slice(0,12);
+    if (demo) sessionStorage.setItem("fitapp:demo:training",JSON.stringify(next));
+    setHistory(next);
     setExercises([]); setStartedAt(""); setTitle("Antrenman"); setNotice("Antrenman geçmişine kaydedildi.");
   }
   async function saveCardio(e: React.FormEvent) {
     e.preventDefault();
-    if (!userId) return;
+    if (!userId&&!demo) return;
     const duration = Number(cardio.duration), distance = cardio.distance === "" ? null : Number(cardio.distance);
     if (!Number.isFinite(duration) || duration < 1 || duration > 1440 || (distance !== null && (!Number.isFinite(distance) || distance < 0 || distance > 1000))) { setError("Süre veya mesafe değerini kontrol et."); return; }
-    const sb = createClient(); if (!sb) return;
-    const { error: saveError } = await sb.from("cardio_logs").insert({ user_id: userId, activity: cardio.activity, duration_minutes: duration, distance_km: distance });
+    const sb = createClient();
+    const entry = {activity:cardio.activity,duration_minutes:duration,distance_km:distance};
+    const {error:saveError} = sb ? await sb.from("cardio_logs").insert({user_id:userId,...entry}) : {error:null};
+    if (demo) {
+      const next = [{id:uid(),title:"Kardiyo · "+(e.currentTarget.querySelector("select")?.selectedOptions[0]?.textContent??cardio.activity),
+        started_at:new Date().toISOString(),duration_minutes:duration,exercises:[]}, ...history].slice(0,12);
+      sessionStorage.setItem("fitapp:demo:training",JSON.stringify(next));
+      setHistory(next);
+    }
     if (saveError) { setError("Kardiyo kaydedilemedi: " + saveError.message); return; }
     setNotice("Kardiyo kaydı eklendi."); setCardio({ activity: "walking", duration: "30", distance: "" });
   }

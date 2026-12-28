@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BedDouble, Check, HeartPulse, Moon, Plus, Sun } from "lucide-react";
+import { ArrowLeft, BedDouble, Check, HeartPulse, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 

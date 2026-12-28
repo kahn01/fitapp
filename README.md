@@ -1,6 +1,6 @@
 # FitApp
 
-Soft Lunar Glass temalı, mobil uyumlu kalori, makro, mikro besin ve su takip uygulaması.
+FitApp, beslenme, su tüketimi ve antrenman kayıtlarını web ve [mobil uygulamada](mobile/README.md) takip eder.
 
 ## Teknoloji
 Next.js 15 · TypeScript · Tailwind CSS 4 · Framer Motion · Supabase · Recharts
@@ -16,9 +16,20 @@ Next.js 15 · TypeScript · Tailwind CSS 4 · Framer Motion · Supabase · Recha
 - Kayıtlı protein ve mikro besin verisine göre API'siz, mevsimsel beslenme önerileri
 - Favori besinler ve hızlı yeniden ekleme
 - Makro hedefleri (protein, karbonhidrat, yağ)
-- RLS korumalı, kalıcı su takibi (250 ml kayıtlar)
+- 250 ve 500 ml su ekleme ve son kaydı gerçek miktarıyla geri alma
 - Son 7 gün kalori, protein ve su grafikleri
-- Mobil uyumlu Soft Lunar Glass arayüzü
+- Grafikten gün seçme, öğünleri düzenleme ve geçmiş porsiyonları yeniden ekleme
+
+## Web demosu
+Supabase değişkenleri olmadan `npm install` ve `npm run dev` komutlarını çalıştır. Günlük özette örnek verilerle başlayabilirsin. Kalori ve makro hedeflerini değiştirebilir, öğün ekleyebilir, su tüketimini takip edebilir ve antrenman kaydedebilirsin. Demo verileri sekmenin `sessionStorage` alanında kalır. Hesap menüsünden sıfırlayabilirsin.
+
+Supabase yapılandırıldığında uygulama giriş ister. Demo verileri gerçek hesaba aktarılmaz. Gerçek kayıtlar için aşağıdaki kurulumu izle. Mevcut şema yeterlidir.
+
+## Günlük özet
+- Çubuklar yerel tarihe göre yedi günü gösterir. Daha eski bir gün seçildiğinde grafik o günle biter.
+- Kayıtsız günler ortalamaya katılmaz. Su ve beslenme kayıtları ayrı değerlendirilir.
+- Kalori ve makrolar öğün listesiyle aynı kayıtlardan hesaplanır. Kalan miktar yerine hedef aşımı da gösterilebilir.
+- Öğün fotoğrafları kategorileri temsil eder. [Kahvaltı](https://images.unsplash.com/photo-1525351484163-7529414344d8), [öğle yemeği](https://images.unsplash.com/photo-1546069901-ba9599a7e63c), [akşam yemeği](https://images.unsplash.com/photo-1467003909585-2f8a72700288) ve [ara öğün](https://images.unsplash.com/photo-1488477181946-6428a0291777) görselleri [Unsplash lisansı](https://unsplash.com/license) kapsamındadır.
 
 ## Geliştirme
 1. `npm install`
