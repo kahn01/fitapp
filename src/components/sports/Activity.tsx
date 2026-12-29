@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Save, X } from "lucide-react";
+import { estimateWorkout, type Intensity } from "@/lib/estimates";
 import { toLocalDate } from "@/lib/dates";
 import { displayMetric, hm, sports, type Sport, type Session } from "@/lib/sports";
 import { type DraftExercise, recordedExercises } from "@/lib/exercises";
@@ -19,6 +20,8 @@ export type Draft = {
   elapsed: number;
   rest: number;
   id?: string;
+  estimateWeight?:string;
+  intensity?:Intensity|"";
 };
 export function draftFor(activity: Sport, day: string, repeat?: Session, edit = false): Draft {
   const start = edit && repeat ? new Date(repeat.started_at) : new Date();
@@ -46,10 +49,13 @@ export function draftFor(activity: Sport, day: string, repeat?: Session, edit = 
     elapsed: 0,
     rest: 0,
     id: edit ? repeat?.id : undefined,
+    estimateWeight:edit&&repeat?.estimate_weight_kg?String(repeat.estimate_weight_kg):undefined,
+    intensity:edit?repeat?.estimate_intensity??"":undefined,
   };
 }
 export function Activity({
   initial,
+  profileWeight,
   storeKey,
   history,
   close,
@@ -57,6 +63,7 @@ export function Activity({
   busy,
 }: {
   initial: Draft;
+  profileWeight: number|null;
   storeKey: string;
   history: Session[];
   close: (keep: boolean) => void;
@@ -97,6 +104,8 @@ export function Activity({
   const fitness = d.activity === "fitness";
   const km = d.distance ? Number(d.distance.replace(",", ".")) / (swim ? 1000 : 1) : null;
   const metric = displayMetric(d.activity, minutes, km);
+  const estimateWeight=d.estimateWeight??(profileWeight!==null?String(profileWeight):"");
+  const estimate=estimateWorkout({activity:d.activity,duration_minutes:minutes,distance_km:km,weight_kg:estimateWeight?Number(estimateWeight):null,intensity:d.intensity||null});
   function toggle() {
     const stamp = Date.now();
     setNow(stamp);
@@ -132,6 +141,7 @@ export function Activity({
         distance_km: km,
         average_heart_rate: heart,
         notes: d.notes.trim() || null,
+        ...(estimate??{estimated_kcal:null,estimated_gross_kcal:null,estimate_met:null,estimate_weight_kg:null,estimate_intensity:null}),
       });
       if (ok) close(false);
       else setError("Kayıt yapılamadı. İnternet bağlantını kontrol et. Bilgilerin bu ekranda duruyor.");
@@ -283,6 +293,8 @@ export function Activity({
           now={now}
         />
       )}
+      <div className="duo"><label>Tahmin kilosu (kg)<input type="number" min="20" max="350" step="0.1" value={estimateWeight} onChange={e=>patch({estimateWeight:e.target.value})}/></label><label>Yoğunluk (seans ortalaması)<select value={d.intensity??""} onChange={e=>patch({intensity:e.target.value as Intensity|""})}><option value="">Seçilmedi · varsa tempodan</option><option value="light">Hafif</option><option value="moderate">Orta</option><option value="vigorous">Yoğun</option></select></label></div>
+      <p className="hint">{estimate?"Tahmini aktif "+estimate.estimated_kcal+" kcal · toplam "+estimate.estimated_gross_kcal+" kcal ("+estimate.estimate_met+" MET). Gerçek ölçüm değil, günlük hedefe ayrıca eklenmez.":"Tahmin için kilo, süre ve spor türüne uygun yoğunluk/tempo gerekli. Eksikse kalori tahmini kaydedilmez."}</p>
       <label>
         Not
         <input

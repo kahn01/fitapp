@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { Alert, Linking, ScrollView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { supabase, useAuth } from "@/auth";
+import { estimateWorkout, type Intensity } from "@/estimates";
 import { C, base } from "@/theme";
 import { today, type Plan, sports, pace, apiBase } from "@/dot";
 type Previous = {
@@ -14,6 +15,7 @@ type Workout = {
   title: string;
   started_at: string;
   duration_minutes: number;
+  estimated_kcal?:number|null;
   exercises: Previous[];
 };
 type SetState = { reps: string; weight: string; done: boolean };
@@ -23,6 +25,7 @@ type CardioRow = {
   id: string;
   activity: string;
   duration_minutes: number;
+  estimated_kcal?:number|null;
   distance_km: number | null;
   started_at: string;
 };
@@ -69,6 +72,8 @@ const templates: Template[] = [
 export default function Training() {
   const { user } = useAuth();
   const router = useRouter();
+  const [weight,setWeight]=useState("");
+  const [intensity,setIntensity]=useState<Intensity|null>(null);
   const [dailySteps, setSteps] = useState("");
   const [stepBusy, setStepBusy] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -122,16 +127,16 @@ export default function Training() {
   const [cardioBusy, setCardioBusy] = useState(false);
   const load = useCallback(async () => {
     if (!supabase || !user) return;
-    const [workouts, cardio, habits] = await Promise.all([
+    const [workouts, cardio, habits,profile] = await Promise.all([
       supabase
         .from("workout_sessions")
-        .select("id,title,started_at,duration_minutes,exercises")
+        .select("id,title,started_at,duration_minutes,exercises,estimated_kcal")
         .eq("user_id", user.id)
         .order("started_at", { ascending: false })
         .limit(8),
       supabase
         .from("cardio_logs")
-        .select("id,activity,duration_minutes,distance_km,started_at,notes")
+        .select("id,activity,duration_minutes,distance_km,started_at,notes,estimated_kcal")
         .eq("user_id", user.id)
         .order("started_at", { ascending: false })
         .limit(8),
@@ -142,7 +147,9 @@ export default function Training() {
         .gte("logged_at", today())
         .in("habit_key", ["dot_plan", "daily_steps"])
         .order("logged_at"),
+      supabase.from("profiles").select("weight_kg").eq("id",user.id).maybeSingle(),
     ]);
+    if(profile.data?.weight_kg!=null)setWeight(v=>v||String(profile.data!.weight_kg));
     const rows = habits.data ?? [];
     setSteps(String(rows.find((r) => r.habit_key === "daily_steps" && r.logged_at === today())?.value ?? ""));
     setPlans(
@@ -274,6 +281,7 @@ export default function Training() {
       started_at: startedAt ?? new Date().toISOString(),
       duration_minutes: duration,
       exercises: payload,
+      ...(estimateWorkout({activity:"fitness",duration_minutes:duration,weight_kg:weight?Number(weight):null,intensity})??{}),
     });
     setBusy(false);
     if (error) {
@@ -313,6 +321,7 @@ export default function Training() {
       activity: cardioActivity,
       duration_minutes: duration,
       distance_km: distance,
+      ...(estimateWorkout({activity:cardioActivity,duration_minutes:duration,distance_km:distance,weight_kg:weight?Number(weight):null,intensity})??{}),
       started_at: new Date(Date.now() - duration * 60000).toISOString(),
       notes:
         distance && Math.round(distance * 1000) % 10
@@ -363,6 +372,7 @@ export default function Training() {
             </Text>
           ))}
         </View>
+        <View style={[base.card,{gap:8}]}><Text style={s.exname}>Kalori tahmini (MET)</Text><TextInput value={weight} onChangeText={setWeight} style={s.cardioInput} keyboardType="decimal-pad" placeholder="Kilon (kg)"/><View style={{flexDirection:"row",gap:5,flexWrap:"wrap"}}>{(["light","moderate","vigorous"] as const).map((v,i)=><Text key={v} style={[s.cardioType,intensity===v&&s.cardioActive]} onPress={()=>setIntensity(v)}>{["Hafif","Orta","Yoğun"][i]}</Text>)}<Text onPress={()=>setIntensity(null)} style={s.cardioType}>Bilinmiyor</Text></View><Text style={base.muted}>Süre, kilo ve yoğunluk veya tempo uygunsa aktif kcal tahmini kaydedilir. Günlük kalori hedefine eklenmez.</Text></View>
         {mode === "fitness" ? (
           <>
             <Text style={s.addSet} onPress={() => choose({ name: "Özel", detail: "", ex: [] })}>
@@ -481,7 +491,7 @@ export default function Training() {
                   <View style={{ flex: 1 }}>
                     <Text style={s.exname}>{x.title}</Text>
                     <Text style={base.muted}>
-                      {new Date(x.started_at).toLocaleDateString("tr-TR")} · {x.duration_minutes ?? 0} dk
+                      {new Date(x.started_at).toLocaleDateString("tr-TR")} · {x.duration_minutes ?? 0} dk{x.estimated_kcal!=null?" · ~"+x.estimated_kcal+" aktif kcal":""}
                     </Text>
                   </View>
                   {x.exercises?.length > 0 && (
@@ -579,7 +589,7 @@ export default function Training() {
                       )[x.activity] ?? x.activity}
                     </Text>
                     <Text style={base.muted}>
-                      {x.duration_minutes} dk ·{" "}
+                      {x.duration_minutes} dk{x.estimated_kcal!=null?" · ~"+x.estimated_kcal+" aktif kcal":""} ·{" "}
                       {x.distance_km === null
                         ? "Mesafe yok"
                         : (x.activity === "swimming"

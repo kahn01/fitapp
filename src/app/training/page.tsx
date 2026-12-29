@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { useSports } from "@/lib/sports-client";
 import { type Session, type Sport, sessionDate, sessionInfo, sports, hm } from "@/lib/sports";
 import { readLogDate, toLocalDate, shiftDate } from "@/lib/dates";
@@ -24,6 +25,8 @@ import { syncAgenda } from "@/lib/dot-client";
 
 export default function Training() {
   const { account, data, busy, error, reload, save } = useSports();
+  const [weight,setWeight]=useState<number|null>(null);
+  useEffect(()=>{const sb=createClient();if(!sb||!account)return;let live=true;sb.from("profiles").select("weight_kg").eq("id",account).maybeSingle().then(({data})=>{if(live)setWeight(typeof data?.weight_kg==="number"?data.weight_kg:null)});return()=>{live=false}},[account]);
   const [active, setActive] = useState<Draft | null>(null);
   const [filter, setFilter] = useState("all");
   const [date, setDate] = useState("");
@@ -126,6 +129,7 @@ export default function Training() {
           key={active.id ?? active.activity}
           initial={active}
           history={data.sessions}
+          profileWeight={weight}
           close={close}
           busy={busy}
           storeKey={storeKey}
@@ -240,9 +244,10 @@ export default function Training() {
                           · {hm(at)} {sessionInfo(s) ? " · " + sessionInfo(s) : ""}
                         </small>
                       </div>
-                      <strong>{s.duration_minutes} dk</strong>
+                      <strong>{s.duration_minutes} dk{s.estimated_kcal!=null&&<small> · ~{s.estimated_kcal} aktif kcal</small>}</strong>
                       <ChevronDown size={16} />
                     </summary>
+                    {s.estimated_kcal!=null&&<p className="hint">Tahmini aktif enerji: {s.estimated_kcal} kcal · toplam {s.estimated_gross_kcal} kcal · {s.estimate_met} MET · {s.estimate_weight_kg} kg. TDEE hedefi ayrıca artırılmaz.</p>}
                     {s.exercises?.map((ex, i) => (
                       <div className="ex-history" key={i}>
                         <b>{ex.name}</b>

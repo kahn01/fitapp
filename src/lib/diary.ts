@@ -1,5 +1,6 @@
 import type { GoalType } from "./calculations";
 import { shiftDate } from "./dates";
+import type { EstimateMetadata } from "./estimates";
 import type { NutrientValue } from "./nutrients";
 
 export const meals = [
@@ -37,6 +38,7 @@ export type Food = Macros & {
   brand: string | null;
   barcode: string | null;
   image_url: string | null;
+  estimate_metadata?: EstimateMetadata | null;
 };
 type RecordInfo = { id: string; logged_at: string; created_at: string };
 export type MealLog = Food & RecordInfo;
@@ -95,6 +97,7 @@ export function portion(item: Food, amount: number, meal: string): Food {
     external_id: item.external_id,
     brand: item.brand,
     image_url: item.image_url,
+    estimate_metadata: item.estimate_metadata ? {...item.estimate_metadata,grams:item.estimate_metadata.grams*factor} : null,
   };
 }
 

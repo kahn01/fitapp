@@ -51,7 +51,7 @@ export function MealList({ day, busy, add, edit, repeat, remove }: MealProps) {
               {rows.map((item) => (
                 <div key={item.id} className="food-line">
                   <div>
-                    <b>{item.food_name}</b>
+                    <b>{item.food_name}{item.estimate_metadata?" · tahmin":""}</b>
                     <small>
                       {item.serving_size} {item.serving_unit === "piece" ? "adet" : item.serving_unit} ·{" "}
                       {Math.round(item.calories)} kcal · {Math.round(item.protein)} g protein

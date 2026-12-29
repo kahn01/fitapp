@@ -11,9 +11,11 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { supabase, useAuth } from "@/auth";
+import { estimateFood, type EstimateMetadata } from "@/estimates";
 import { C, base } from "@/theme";
 type Product = {
   code: string;
+  originalName?:string; nutritionComplete?:boolean;
   name: string;
   brand?: string;
   image: string | null;
@@ -30,6 +32,7 @@ type Product = {
 };
 type Log = {
   id: string;
+  estimate_metadata?:EstimateMetadata|null;
   food_name: string;
   meal_type: string;
   calories: number;
@@ -79,7 +82,7 @@ export default function Food() {
     const { data } = await supabase
       .from("food_logs")
       .select(
-        "id,food_name,meal_type,calories,protein,carbs,fat,serving_size,serving_unit",
+        "id,food_name,meal_type,calories,protein,carbs,fat,serving_size,serving_unit,estimate_metadata",
       )
       .eq("user_id", user.id)
       .eq("logged_at", date())
@@ -144,6 +147,7 @@ export default function Food() {
       }
     : null;
   function choose(product: Product) {
+    if(!estimateFood(product,100,meal)){Alert.alert("Eksik veri","Bu adayın kalori ve makrosu doğrulanamadı. Başka aday seç ya da değerleri elle gir.");return;}
     setSelected(product);
     setQuery("");
     setProducts([]);
@@ -164,12 +168,15 @@ export default function Food() {
       externalId: string | null = null,
       brand: string | null = null,
       imageUrl: string | null = null;
+    let estimateMetadata:EstimateMetadata|null=null;
     if (selected) {
       const qty = parseNumber(amount);
       if (!Number.isFinite(qty) || qty <= 0 || qty > 5000) {
         Alert.alert("Miktarı kontrol et", "Miktar 0 ile 5000 arasında olmalı.");
         return;
       }
+      const estimate=estimateFood(selected,qty,meal);if(!estimate){Alert.alert("Tahmin yapılamadı","Miktarı ve besin adayını kontrol et.");return;}
+      estimateMetadata=estimate.estimate_metadata;
       const scale = qty / 100;
       foodName = selected.name;
       servingSize = qty;
@@ -197,7 +204,7 @@ export default function Food() {
       ];
       if (
         !manualName.trim() ||
-        !manualKcal.trim() ||
+        [manualKcal,manualP,manualC,manualF].some(v=>!v.trim()) ||
         vals.some((v) => !Number.isFinite(v) || v < 0)
       ) {
         Alert.alert(
@@ -232,13 +239,14 @@ export default function Food() {
         protein: p,
         carbs: c,
         fat: f,
-        fiber: selected ? selected.per100g.fiber * factor : null,
-        sugar: selected ? selected.per100g.sugar * factor : null,
+        fiber: selected&&selected.per100g.fiber!=null ? selected.per100g.fiber * factor : null,
+        sugar: selected&&selected.per100g.sugar!=null ? selected.per100g.sugar * factor : null,
         vitamins,
         source,
         external_id: externalId,
         brand,
         image_url: imageUrl,
+        estimate_metadata:estimateMetadata,
       });
     setBusy(false);
     if (error) {
@@ -329,7 +337,7 @@ export default function Food() {
         {searchError ? <Text style={s.notice}>{searchError}</Text> : null}
         {selected ? (
           <View style={[base.card, { gap: 12, marginTop: 12 }]}>
-            <Text style={s.food}>{selected.name}</Text>
+            <Text style={s.food}>{selected.name} · porsiyon tahmini</Text>
             <Text style={base.muted}>
               {selected.brand || "Besin"} · 100 g için besin değerleri
             </Text>
@@ -411,7 +419,7 @@ export default function Food() {
           logs.map((x) => (
             <View key={x.id} style={[base.card, s.log]}>
               <View style={{ flex: 1 }}>
-                <Text style={s.food}>{x.food_name}</Text>
+                <Text style={s.food}>{x.food_name}{x.estimate_metadata?" · tahmin":""}</Text>
                 <Text style={base.muted}>
                   {meals.find((m) => m[0] === x.meal_type)?.[1] ?? x.meal_type}{" "}
                   · {x.serving_size}{" "}

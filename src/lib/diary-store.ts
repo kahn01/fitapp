@@ -3,7 +3,7 @@ import { readDemo, saveDemo } from "./demo";
 import { type Diary, type Food, type Goals, type MealLog, type WaterLog } from "./diary";
 
 const foodFields =
-  "id,logged_at,created_at,meal_type,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,vitamins,source,external_id,barcode,brand,image_url";
+  "id,logged_at,created_at,meal_type,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,vitamins,source,external_id,barcode,brand,image_url,estimate_metadata";
 const waterFields = "id,logged_at,created_at,amount_ml";
 
 export async function loadDiary(start: string, end: string) {

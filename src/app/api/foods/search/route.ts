@@ -30,7 +30,7 @@ function normalize(product: OffProduct) {
     ? product.nutriments as Record<string, unknown> : {};
   const number = (key: string) => {
     const value = Number(n[key]);
-    return Number.isFinite(value) && value >= 0 ? value : 0;
+    return n[key]!==undefined && n[key]!==null && n[key]!=="" && Number.isFinite(value) && value >= 0 ? value : null;
   };
   const vitamins: Record<string, { value: number; unit: string }> = {};
   for (const [key, field] of nutrientFields) {
@@ -43,8 +43,9 @@ function normalize(product: OffProduct) {
     code:String(product.code??""), name:String(product.product_name??"").trim(),
     brand:String(product.brands??"").trim(), image:typeof product.image_front_small_url==="string"?product.image_front_small_url:null,
     quantity:String(product.quantity??""), servingSize:String(product.serving_size??""), source:"openfoodfacts",
+    nutritionComplete:[number("energy-kcal_100g"),number("proteins_100g"),number("carbohydrates_100g"),number("fat_100g")].every(v=>v!==null),
     per100g:{
-      calories:number("energy-kcal_100g")||number("energy-kcal_value"), protein:number("proteins_100g"),
+      calories:number("energy-kcal_100g"), protein:number("proteins_100g"),
       carbs:number("carbohydrates_100g"), fat:number("fat_100g"), fiber:number("fiber_100g"), sugar:number("sugars_100g"),
     },
     vitamins,
@@ -55,8 +56,8 @@ function normalizeUSDA(food: USDAFood) {
   const nutrients = food.foodNutrients ?? [];
   const find = (id: string) => {
     const item = nutrients.find(n => String(n.nutrientId ?? n.nutrientNumber ?? "") === id);
-    const value = Number(item?.value ?? 0);
-    return Number.isFinite(value) && value > 0 ? value : 0;
+    const value = item?.value;
+    return typeof value==="number" && Number.isFinite(value) && value >= 0 ? value : null;
   };
   const vitamins: Record<string, { value: number; unit: string }> = {};
   const map: Record<string, { key: string; unit: string }> = {
@@ -68,11 +69,12 @@ function normalizeUSDA(food: USDAFood) {
   };
   for (const [id, info] of Object.entries(map)) {
     const value = find(id);
-    if (value > 0) vitamins[info.key] = { value, unit: info.unit };
+    if (value !== null && value > 0) vitamins[info.key] = { value, unit: info.unit };
   }
   return {
     code:String(food.fdcId), name:String(food.description??"").trim(), originalName:String(food.description??"").trim(), brand:String(food.brandOwner??"").trim(),
     image:null, quantity:"", servingSize:"", source:"usda",
+    nutritionComplete:[find("1008"),find("1003"),find("1005"),find("1004")].every(v=>v!==null),
     per100g:{
       calories:find(USDA_NUTRIENTS.calories), protein:find(USDA_NUTRIENTS.protein), carbs:find(USDA_NUTRIENTS.carbs),
       fat:find(USDA_NUTRIENTS.fat), fiber:find(USDA_NUTRIENTS.fiber), sugar:find(USDA_NUTRIENTS.sugar),

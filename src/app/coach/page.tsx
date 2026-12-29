@@ -95,6 +95,29 @@ function CheckCard({
     </section>
   );
 }
+function CoreConnection({account}:{account:string|null|undefined}) {
+  const [state,setState]=useState<{linked:boolean;activeConnections:number}|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [problem,setProblem]=useState("");
+  async function refresh(revoke=false){
+    setBusy(true);setProblem("");
+    try{
+      const r=await fetch("/api/core-link",{method:revoke?"POST":"GET",cache:"no-store"});
+      if(!r.ok)throw Error("Bağlantı durumu alınamadı.");
+      setState(await r.json());
+    }catch(e){setProblem(e instanceof Error?e.message:"Bağlantı durumu alınamadı.");}finally{setBusy(false);}
+  }
+  useEffect(()=>{if(account)void refresh();},[account]);
+  if(!account)return null;
+  return <section className="sport-card"><header><h2><Link2 size={17}/> ELLEM Core</h2></header>
+    <p className="muted">Bağımsız kişisel asistan için beslenme ve antrenman okuma/yazma izni. Eski YKS bağlantısından ayrıdır.</p>
+    <p>{busy?"Kontrol ediliyor…":state?.linked?"Bağlı · "+state.activeConnections+" etkin bağlantı":state?"Bağlı değil":"Durum bilinmiyor"}</p>
+    {problem&&<p role="alert">{problem}</p>}
+    <div className="duo"><button className="soft" disabled={busy} onClick={()=>void refresh()}>Kontrol et</button>
+    {state?.linked&&<button className="soft" disabled={busy} onClick={()=>{if(confirm("ELLEM Core'un FitApp erişimini iptal edilsin mi? Mevcut kayıtlar korunur."))void refresh(true);}}>Erişimi iptal et</button>}</div>
+    <a className="soft" href="https://ellem-core.a-kaanoner1.workers.dev/" target="_blank" rel="noreferrer">ELLEM Core’u aç <ExternalLink size={14}/></a>
+  </section>;
+}
 export default function Coach() {
   const { data, account, save, busy, error: loadError, reload } = useSports();
   const [info, setInfo] = useState<Connection>();
@@ -368,6 +391,7 @@ export default function Coach() {
       )}
       <div className="sport-grid">
         <div className="side-cards">
+          <CoreConnection account={account}/>
           <section className="sport-card conversation">
             <header>
               <h2>

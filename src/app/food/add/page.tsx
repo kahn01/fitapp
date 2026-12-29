@@ -5,17 +5,18 @@ import Link from "next/link";
 import NextImage from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Barcode, Database, LoaderCircle, Moon, Search, Save, X, Star, Camera, CameraOff } from "lucide-react";
+import { estimateFood, type EstimateMetadata } from "@/lib/estimates";
 import { readDemo } from "@/lib/demo";
 import { readMealType, scaleVitamins } from "@/lib/diary";
 import { addFood } from "@/lib/diary-store";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { readLogDate, toLocalDate } from "@/lib/dates";
 
-type Favorite = { id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
-type RecentFood = { id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; vitamins:Record<string,{value:number;unit:string}>; source:string|null; external_id:string|null; brand:string|null; image_url:string|null };
+type Favorite = { estimate_metadata?:EstimateMetadata|null; id:string; food_name:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; source:string|null; external_id:string|null; brand:string|null; image_url:string|null; vitamins:Record<string,{value:number;unit:string}> };
+type RecentFood = { estimate_metadata?:EstimateMetadata|null; id:string; food_name:string; meal_type:string; serving_size:number; serving_unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number|null; sugar:number|null; vitamins:Record<string,{value:number;unit:string}>; source:string|null; external_id:string|null; brand:string|null; image_url:string|null };
 type Product = {
   // Nutrition values from search results are expressed per 100 g.
-  code: string; name: string; brand: string; image: string | null; quantity: string; servingSize: string; source?: "usda" | "openfoodfacts";
+  code: string; name: string; originalName?:string; nutritionComplete?:boolean; brand: string; image: string | null; quantity: string; servingSize: string; source?: "usda" | "openfoodfacts";
   per100g: { calories: number; protein: number; carbs: number; fat: number; fiber: number; sugar: number };
   vitamins: Record<string, { value: number; unit: string }>;
 };
@@ -35,12 +36,13 @@ export default function AddFoodPage() {
   const [amount,setAmount] = useState("100");
   const [unit,setUnit] = useState("g");
   const [pieceWeight,setPieceWeight] = useState(50);
-  const [calories,setCalories] = useState("0");
-  const [protein,setProtein] = useState("0");
-  const [carbs,setCarbs] = useState("0");
-  const [fat,setFat] = useState("0");
+  const [calories,setCalories] = useState("");
+  const [protein,setProtein] = useState("");
+  const [carbs,setCarbs] = useState("");
+  const [fat,setFat] = useState("");
   const [fiber,setFiber] = useState("");
   const [sugar,setSugar] = useState("");
+  const [priorEstimate,setPriorEstimate] = useState<EstimateMetadata|null>(null);
   const [baseAmount,setBaseAmount] = useState(100);
   const [baseNutrients,setBaseNutrients] = useState({ calories:0, protein:0, carbs:0, fat:0, fiber:0, sugar:0 });
   const [query,setQuery] = useState("");
@@ -80,8 +82,8 @@ export default function AddFoodPage() {
     setProtein(scale(baseNutrients.protein));
     setCarbs(scale(baseNutrients.carbs));
     setFat(scale(baseNutrients.fat));
-    setFiber(scale(baseNutrients.fiber));
-    setSugar(scale(baseNutrients.sugar));
+    setFiber(selected.per100g.fiber==null?"":scale(baseNutrients.fiber));
+    setSugar(selected.per100g.sugar==null?"":scale(baseNutrients.sugar));
   }
 
 
@@ -94,22 +96,24 @@ export default function AddFoodPage() {
     sb.auth.getUser().then(async ({data}) => {
       if (!data.user) { router.replace("/auth"); return; }
       setUserId(data.user.id);
-      const {data:favs}=await sb.from("favorite_foods").select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(30);
+      const {data:favs}=await sb.from("favorite_foods").select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins,estimate_metadata").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(30);
       if(favs)setFavorites(favs as Favorite[]);
-      const {data:recent}=await sb.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,vitamins,source,external_id,brand,image_url").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(12);
+      const {data:recent}=await sb.from("food_logs").select("id,food_name,meal_type,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,vitamins,source,external_id,brand,image_url,estimate_metadata").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(12);
       if(recent)setRecentFoods(recent as RecentFood[]);
     });
   },[router]);
 
 
   const chooseProduct = useCallback((product:Product) => {
+    if (!estimateFood(product,100,"breakfast")) { setSearchError("Bu adayın kalori veya makro verileri eksik. Başka aday seç ya da değerleri elle gir."); return; }
+    setPriorEstimate(null);
     const nutrients = {
       calories: product.per100g.calories || 0,
       protein: product.per100g.protein || 0,
       carbs: product.per100g.carbs || 0,
       fat: product.per100g.fat || 0,
-      fiber: product.per100g.fiber || 0,
-      sugar: product.per100g.sugar || 0,
+      fiber: product.per100g.fiber ?? 0,
+      sugar: product.per100g.sugar ?? 0,
     };
     setManualVitamins({});
     setSelected(product);
@@ -127,8 +131,8 @@ export default function AddFoodPage() {
     setProtein(String(Math.round(nutrients.protein*initialFactor*10)/10));
     setCarbs(String(Math.round(nutrients.carbs*initialFactor*10)/10));
     setFat(String(Math.round(nutrients.fat*initialFactor*10)/10));
-    setFiber(String(Math.round(nutrients.fiber*initialFactor*10)/10));
-    setSugar(String(Math.round(nutrients.sugar*initialFactor*10)/10));
+    setFiber(product.per100g.fiber==null?"":String(Math.round(nutrients.fiber*initialFactor*10)/10));
+    setSugar(product.per100g.sugar==null?"":String(Math.round(nutrients.sugar*initialFactor*10)/10));
     setQuery("");
     setProducts([]);
     setSearchError("");
@@ -241,10 +245,10 @@ export default function AddFoodPage() {
       ? (unit==="piece"?nextAmount*pieceWeight:nextAmount)/100
       : nextAmount / baseAmount;
     const scale = (n:number) => String(Math.round(n * factor * 10) / 10);
-    setCalories(scale(baseNutrients.calories));
-    setProtein(scale(baseNutrients.protein));
-    setCarbs(scale(baseNutrients.carbs));
-    setFat(scale(baseNutrients.fat));
+    setCalories(calories===""&&!selected?"":scale(baseNutrients.calories));
+    setProtein(protein===""&&!selected?"":scale(baseNutrients.protein));
+    setCarbs(carbs===""&&!selected?"":scale(baseNutrients.carbs));
+    setFat(fat===""&&!selected?"":scale(baseNutrients.fat));
     if(fiber!=="")setFiber(scale(baseNutrients.fiber));
     if(sugar!=="")setSugar(scale(baseNutrients.sugar));
   }
@@ -255,6 +259,7 @@ export default function AddFoodPage() {
     const numeric = Number(value);
     if (!Number.isFinite(currentAmount) || currentAmount <= 0 || !Number.isFinite(numeric)) return;
     setManualVitamins(currentVitamins());
+    setSelected(null); setPriorEstimate(null);
     setBaseAmount(currentAmount);
     setBaseNutrients({
       calories:key==="calories"?numeric:Number(calories)||0,
@@ -278,6 +283,7 @@ export default function AddFoodPage() {
       return;
     }
     setManualVitamins(currentVitamins());
+    setPriorEstimate(null);
     const current={calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:Number(fiber)||0,sugar:Number(sugar)||0};
     setUnit(value);
     if(value==="piece") {
@@ -290,21 +296,25 @@ export default function AddFoodPage() {
 
 
   function chooseFavorite(item:Favorite){
-    setSelected(null);setManualVitamins(item.vitamins??{});setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit);setBaseAmount(Number(item.serving_size)||100);
+    setSelected(null);setPriorEstimate(item.estimate_metadata??null);setManualVitamins(item.vitamins??{});setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit);setBaseAmount(Number(item.serving_size)||100);
     const nutrients={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};
     setBaseNutrients(nutrients);setCalories(String(nutrients.calories));setProtein(String(nutrients.protein));setCarbs(String(nutrients.carbs));setFat(String(nutrients.fat));setFiber(item.fiber==null?"":String(nutrients.fiber));setSugar(item.sugar==null?"":String(nutrients.sugar));
   }
-  function chooseRecent(item:RecentFood){setSelected(null);setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit||"g");setBaseAmount(Number(item.serving_size)||100);const n={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};setBaseNutrients(n);setCalories(String(n.calories));setProtein(String(n.protein));setCarbs(String(n.carbs));setFat(String(n.fat));setFiber(item.fiber==null?"":String(item.fiber));setSugar(item.sugar==null?"":String(item.sugar));setManualVitamins(item.vitamins??{});setQuery("");setProducts([]);setSearchError("");setError("");}
+  function chooseRecent(item:RecentFood){setSelected(null);setPriorEstimate(item.estimate_metadata??null);setName(item.food_name);setAmount(String(item.serving_size));setUnit(item.serving_unit||"g");setBaseAmount(Number(item.serving_size)||100);const n={calories:Number(item.calories)||0,protein:Number(item.protein)||0,carbs:Number(item.carbs)||0,fat:Number(item.fat)||0,fiber:Number(item.fiber)||0,sugar:Number(item.sugar)||0};setBaseNutrients(n);setCalories(String(n.calories));setProtein(String(n.protein));setCarbs(String(n.carbs));setFat(String(n.fat));setFiber(item.fiber==null?"":String(item.fiber));setSugar(item.sugar==null?"":String(item.sugar));setManualVitamins(item.vitamins??{});setQuery("");setProducts([]);setSearchError("");setError("");}
   function currentVitamins(){
     if(selected) return scaleVitamins(selected.vitamins,(unit==="piece"?Number(amount)*pieceWeight:Number(amount))/100);
     return scaleVitamins(manualVitamins,Number(amount)/baseAmount);
   }
 
+  function estimateMetadata(){
+    if(selected) return estimateFood(selected,unit==="piece"?Number(amount)*pieceWeight:Number(amount),meal)?.estimate_metadata??null;
+    return priorEstimate?{...priorEstimate,grams:priorEstimate.grams*Number(amount)/baseAmount}:null;
+  }
   async function addFavorite(){
-    if(!userId||!name.trim()){setError("Önce favoriye eklemek için bir besin seç veya adını yaz.");return;}
+    if(!userId||!name.trim()||[calories,protein,carbs,fat].some(v=>!v.trim())||!Number.isFinite(Number(amount))||Number(amount)<=0||Number(amount)>5000){setError("Önce favoriye eklemek için bir besin seç veya adını yaz.");return;}
     const sb=createClient();if(!sb)return;setFavoriteBusy(true);setError("");
-    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?(selected.source??"openfoodfacts"):"custom",external_id:selected?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:currentVitamins()};
-    const {data,error}=await sb.from("favorite_foods").upsert(payload,{onConflict:"user_id,food_name,serving_size,serving_unit"}).select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins").single();
+    const payload={user_id:userId,food_name:name.trim(),serving_size:Number(amount),serving_unit:unit,calories:Number(calories)||0,protein:Number(protein)||0,carbs:Number(carbs)||0,fat:Number(fat)||0,fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),source:selected?(selected.source??"openfoodfacts"):(priorEstimate?.source??"custom"),external_id:selected?.code??priorEstimate?.code??null,brand:selected?.brand||null,image_url:selected?.image??null,vitamins:currentVitamins(),estimate_metadata:estimateMetadata()};
+    const {data,error}=await sb.from("favorite_foods").upsert(payload,{onConflict:"user_id,food_name,serving_size,serving_unit"}).select("id,food_name,serving_size,serving_unit,calories,protein,carbs,fat,fiber,sugar,source,external_id,brand,image_url,vitamins,estimate_metadata").single();
     setFavoriteBusy(false);if(error){setError("Favori kaydedilemedi: "+error.message);return;}
     setFavorites(items=>[data as Favorite,...items.filter(item=>item.id!==data.id)]);setError("Favorilere eklendi.");
   }
@@ -316,7 +326,7 @@ export default function AddFoodPage() {
     e.preventDefault(); setError("");
     if (busy || (!userId && !demo)) return;
     const values = [amount,calories,protein,carbs,fat,fiber,sugar];
-    if (!name.trim() || values.some(v=>!Number.isFinite(Number(v)) || Number(v)<0) ||
+    if (!name.trim() || [calories,protein,carbs,fat].some(v=>!v.trim()) || values.some(v=>!Number.isFinite(Number(v)) || Number(v)<0) ||
       Number(amount)<=0 || Number(amount)>5000) {
       setError("Besin adını, miktarı ve besin değerlerini kontrol et."); return;
     }
@@ -327,9 +337,9 @@ export default function AddFoodPage() {
         food_name:name.trim(),meal_type:meal,serving_size:Number(amount),serving_unit:unit,
         calories:Number(calories),protein:Number(protein),carbs:Number(carbs),fat:Number(fat),
         fiber:fiber===""?null:Number(fiber),sugar:sugar===""?null:Number(sugar),
-        source:selected?(selected.source??"openfoodfacts"):"custom",external_id:selected?.code??null,
+        source:selected?(selected.source??"openfoodfacts"):(priorEstimate?.source??"custom"),external_id:selected?.code??priorEstimate?.code??null,
         barcode:selected?.source==="openfoodfacts"?selected.code:null,brand:selected?.brand||null,
-        image_url:selected?.image??null,vitamins:currentVitamins()
+        image_url:selected?.image??null,vitamins:currentVitamins(),estimate_metadata:estimateMetadata()
       },userId,localDate);
     } catch {
       setBusy(false);
@@ -367,13 +377,13 @@ export default function AddFoodPage() {
           {searchError&&<p className="mt-3 text-xs text-amber-200">{searchError}</p>}
           {products.length>0&&<div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{products.map(p=><button type="button" key={p.source+":"+p.code} onClick={()=>chooseProduct(p)} className="food-result flex w-full items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.035] p-3 text-left hover:border-cyan-200/30">
             {p.image?<NextImage unoptimized width={48} height={48} src={p.image} alt="" className="h-12 w-12 rounded-lg object-contain bg-white"/>:<div className="grid h-12 w-12 place-items-center rounded-lg bg-white/[.06]"><Moon size={18}/></div>}
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-100">{p.name}</span><span className="block truncate text-xs text-slate-500">{p.source==="usda"?"USDA genel besin":(p.brand||"Marka belirtilmemiş")+" · Open Food Facts"}</span></span><span className="rounded-full border border-cyan-200/15 bg-cyan-200/[.07] px-2.5 py-1 text-[10px] font-medium tracking-wide text-cyan-100">{p.source==="usda"?"USDA":"OFF"}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-100">{p.name}</span><span className="block truncate text-xs text-slate-500">{p.source==="usda"?"USDA · "+(p.originalName||p.name):(p.brand||"Marka belirtilmemiş")+" · Open Food Facts"}</span></span><span className="rounded-full border border-cyan-200/15 bg-cyan-200/[.07] px-2.5 py-1 text-[10px] font-medium tracking-wide text-cyan-100">{p.source==="usda"?"USDA":"OFF"}</span>
           </button>)}</div>}
-          {selected&&<div className="mt-3 flex items-center justify-between rounded-xl border border-cyan-200/20 bg-cyan-200/[.05] p-3 text-xs"><span className="text-cyan-100">Seçildi: {selected.name}</span><button type="button" onClick={()=>{setSelected(null);setName("");setBaseNutrients({calories:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0});setCalories("0");setProtein("0");setCarbs("0");setFat("0");setFiber("");setSugar("");setAmount("100");setUnit("g");setBaseAmount(100);}} className="text-slate-400"><X size={16}/></button></div>}
+          {selected&&<div className="mt-3 flex items-center justify-between rounded-xl border border-cyan-200/20 bg-cyan-200/[.05] p-3 text-xs"><span className="text-cyan-100">Seçildi: {selected.name} · {selected.originalName||selected.name} · porsiyon tahmini</span><button type="button" onClick={()=>{setSelected(null);setPriorEstimate(null);setName("");setBaseNutrients({calories:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0});setCalories("");setProtein("");setCarbs("");setFat("");setFiber("");setSugar("");setAmount("100");setUnit("g");setBaseAmount(100);}} className="text-slate-400"><X size={16}/></button></div>}
         </div>
 
         <form onSubmit={save} className="space-y-5">
-          <div><label className="mb-2 block text-sm text-slate-300">Besin adı</label><input className="field" aria-label="Besin adı" required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setSelected(null);setManualVitamins({});}} placeholder="Örn. Yulaf ezmesi"/></div>
+          <div><label className="mb-2 block text-sm text-slate-300">Besin adı</label><input className="field" aria-label="Besin adı" required maxLength={120} value={name} onChange={e=>{setName(e.target.value);if(selected||priorEstimate){setCalories("");setProtein("");setCarbs("");setFat("");setFiber("");setSugar("");setBaseNutrients({calories:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0});}setSelected(null);setPriorEstimate(null);setManualVitamins({});}} placeholder="Örn. Yulaf ezmesi"/><button type="button" disabled={!name.trim()} className="secondary-btn mt-2" onClick={()=>{setQuery(name.trim());window.scrollTo({top:0,behavior:"smooth"});}}>Veritabanından kalori ve makro tahmini ara</button></div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div><label className="mb-2 block text-sm text-slate-300">Öğün</label><select className="field" value={meal} aria-label="Öğün" onChange={e=>setMeal(e.target.value)}><option value="breakfast">Kahvaltı</option><option value="lunch">Öğle</option><option value="dinner">Akşam</option><option value="snack">Atıştırmalık</option></select></div>
             <div><label className="mb-2 block text-sm text-slate-300">Miktar</label><input className="field" type="number" min="0.1" max="5000" step="0.1" required value={amount} onChange={e=>changeAmount(e.target.value)}/></div>

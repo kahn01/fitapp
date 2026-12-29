@@ -60,13 +60,13 @@ export async function loadSports(userId: string | null): Promise<SportData> {
   const [cardio, workouts, habits, feelings] = await Promise.all([
     sb
       .from("cardio_logs")
-      .select("id,started_at,duration_minutes,activity,notes,distance_km,average_heart_rate")
+      .select("id,started_at,duration_minutes,activity,notes,distance_km,average_heart_rate,estimated_kcal,estimated_gross_kcal,estimate_met,estimate_weight_kg,estimate_intensity")
       .eq("user_id", userId)
       .order("started_at", { ascending: false })
       .limit(750),
     sb
       .from("workout_sessions")
-      .select("id,started_at,duration_minutes,title,exercises,notes")
+      .select("id,started_at,duration_minutes,title,exercises,notes,estimated_kcal,estimated_gross_kcal,estimate_met,estimate_weight_kg,estimate_intensity")
       .eq("user_id", userId)
       .order("started_at", { ascending: false })
       .limit(500),

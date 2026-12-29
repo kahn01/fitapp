@@ -1,3 +1,4 @@
+import type { Intensity } from "./estimates";
 import { z } from "zod";
 import { shiftDate, toLocalDate } from "./dates";
 
@@ -76,6 +77,11 @@ export type Session = {
   average_heart_rate: number | null;
   title?: string;
   exercises?: Exercise[];
+  estimated_kcal?:number|null;
+  estimated_gross_kcal?:number|null;
+  estimate_met?:number|null;
+  estimate_weight_kg?:number|null;
+  estimate_intensity?:Intensity|null;
 };
 export type Checkin = { logged_at: string; energy: number; mood: number; soreness: number; stress: number };
 export type Step = { logged_at: string; value: number; note: string | null };
@@ -133,7 +139,8 @@ export function sessionRow(session: Session) {
     exercises,
     title,
   } = session;
-  const info = { id, started_at, duration_minutes, notes };
+  const estimate = "estimated_kcal" in session? {estimated_kcal:session.estimated_kcal??null,estimated_gross_kcal:session.estimated_gross_kcal??null,estimate_met:session.estimate_met??null,estimate_weight_kg:session.estimate_weight_kg??null,estimate_intensity:session.estimate_intensity??null }:{};
+  const info={id,started_at,duration_minutes,notes,...estimate};
   return activity === "fitness"
     ? {
         ...info,
