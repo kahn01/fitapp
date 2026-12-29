@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Sparkles,
+  Smartphone,
+  Footprints,
   ChartNoAxesCombined,
   ChevronDown,
   Dumbbell,
@@ -21,6 +24,7 @@ const items = [
   { href: "/", label: "Genel bakış", icon: LayoutDashboard },
   { href: "/food/add", label: "Beslenme", icon: Utensils },
   { href: "/training", label: "Antrenman", icon: Dumbbell },
+  { href: "/coach", label: "Dot", icon: Sparkles },
   { href: "/insights", label: "Gelişim", icon: ChartNoAxesCombined },
 ];
 
@@ -77,8 +81,8 @@ export function BottomNav() {
               href === "/food/add"
                 ? pathname.startsWith("/food")
                 : href === "/insights"
-                  ? ["/insights", "/progress", "/habits", "/reports", "/coach"].includes(pathname)
-                  : href === pathname;
+                  ? ["/insights", "/progress", "/habits", "/reports"].includes(pathname)
+                  : href === pathname || (href === "/training" && pathname === "/health");
             return (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}>
                 <Icon size={18} />
@@ -94,6 +98,14 @@ export function BottomNav() {
             <ChevronDown size={16} />
           </summary>
           <div>
+            <Link href="/install">
+              <Smartphone size={16} />
+              Ana ekrana ekle
+            </Link>
+            <Link href="/health">
+              <Footprints size={16} />
+              Huawei Health
+            </Link>
             {demo ? (
               <>
                 <p>Örnek veriler bu sekmede saklanır. Sekmeyi kapattığında değişiklikler silinir.</p>

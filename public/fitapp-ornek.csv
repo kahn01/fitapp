@@ -1,0 +1,6 @@
+date;time;steps;sport;duration_minutes;distance_km;average_heart_rate
+2025-07-12;;7840;;;;
+2025-07-12;09:30;;swimming;28;1.025;124
+2025-07-13;08:30;;running;35;5;142
+2025-07-14;08:30;;cycling;45;16;125
+2025-07-15;16:30;;fitness;35;;

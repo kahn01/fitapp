@@ -34,6 +34,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/profile") ||
     pathname.startsWith("/food") ||
     pathname.startsWith("/insights") ||
+    pathname.startsWith("/health") ||
     pathname.startsWith("/training") ||
     pathname.startsWith("/progress") ||
     pathname.startsWith("/habits") ||
@@ -66,6 +67,7 @@ export const config = {
     "/food/:path*",
     "/insights/:path*",
     "/training/:path*",
+    "/health/:path*",
     "/progress/:path*",
     "/habits/:path*",
     "/coach/:path*",

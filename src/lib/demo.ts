@@ -79,4 +79,6 @@ export function saveDemo(diary: Diary) {
 export function resetDemo() {
   sessionStorage.removeItem(storageKey);
   sessionStorage.removeItem("fitapp:demo:training");
+  sessionStorage.removeItem("fitapp:demo:sports:1");
+  sessionStorage.removeItem("fitapp:workout:demo");
 }

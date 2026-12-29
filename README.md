@@ -2,10 +2,17 @@
 
 FitApp, beslenme, su tüketimi ve antrenman kayıtlarını web ve [mobil uygulamada](mobile/README.md) takip eder.
 
+[Uygulamayı aç](https://fitapp-pi-eosin.vercel.app/) · [Telefona ekle](https://fitapp-pi-eosin.vercel.app/install) · [Dot ve Huawei Health kullanım kılavuzu](docs/DOT.md)
+
 ## Teknoloji
 Next.js 15 · TypeScript · Tailwind CSS 4 · Framer Motion · Supabase · Recharts
 
 ## Özellikler
+- Yüzme, koşu, bisiklet ve fitness takibi, hareket kütüphanesi, setler, tempo, kronometre ve antrenman geçmişi
+- DeepSeek destekli Dot, ayrı veri izinleri, günlük durum kaydı ve onaylı planlar
+- ELLEM ile isteğe bağlı takvim eşlemesi
+- Manuel günlük adımlar ve Huawei Health ZIP, JSON ve CSV içe aktarımı
+- Telefon ana ekranına kurulabilen web uygulaması
 - Supabase Auth ile e-posta kayıt/giriş
 - Profil oluşturma ve Mifflin-St Jeor BMR/TDEE hesaplaması
 - Kişisel kalori hedefi ve Cut / Maintain / Bulk etiketleri
@@ -37,7 +44,7 @@ Supabase yapılandırıldığında uygulama giriş ister. Demo verileri gerçek 
 3. Supabase URL ve publishable/anon key değerlerini ekle.
 4. İsteğe bağlı olarak USDA API key ekle. Key yoksa sınırlı `DEMO_KEY` kullanılır.
 5. `npm run dev`
-6. Testler: `npm test`
+6. Testler için `npm test` çalıştır.
 
 ## Ortam değişkenleri
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase proje URL'si

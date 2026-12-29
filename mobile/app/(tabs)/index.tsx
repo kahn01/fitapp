@@ -1,13 +1,5 @@
 import React, { useCallback, useState, useRef } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  RefreshControl,
-  Pressable,
-} from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View, RefreshControl, Pressable } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase, useAuth } from "@/auth";
@@ -31,6 +23,7 @@ export default function Dashboard() {
     f?: number;
   }>({});
   const [name, setName] = useState("Sporcu");
+  const [steps, setSteps] = useState<number | null>(null);
   const [goal, setGoal] = useState(0);
   const [tot, setTot] = useState({ cal: 0, p: 0, c: 0, f: 0, water: 0 });
   const [refresh, setRefresh] = useState(false);
@@ -41,7 +34,7 @@ export default function Dashboard() {
     const seq = ++request.current;
     setError("");
     const date = today();
-    const [pr, fo, wa] = await Promise.all([
+    const [pr, fo, movement, wa] = await Promise.all([
       supabase
         .from("profiles")
         .select("full_name,calorie_goal,protein_goal_g,carbs_goal_g,fat_goal_g")
@@ -53,16 +46,18 @@ export default function Dashboard() {
         .eq("user_id", user.id)
         .eq("logged_at", date),
       supabase
-        .from("water_logs")
-        .select("amount_ml")
-        .eq("user_id", user.id)
-        .eq("logged_at", date),
+        .from("habit_logs")
+        .select("value")
+        .match({ user_id: user.id, habit_key: "daily_steps", logged_at: date })
+        .maybeSingle(),
+      supabase.from("water_logs").select("amount_ml").eq("user_id", user.id).eq("logged_at", date),
     ]);
     if (seq !== request.current) return;
     if (pr.error || fo.error || wa.error) {
       setError("Günlük yüklenemedi. Yenilemek için aşağı çek.");
       return;
     }
+    setSteps(movement.data?.value ?? null);
     setDay(date);
     if (pr.data) {
       setName(pr.data.full_name?.split(" ")[0] || "Sporcu");
@@ -135,10 +130,7 @@ export default function Dashboard() {
       }
       await load();
     } catch {
-      Alert.alert(
-        "Su kaydı güncellenemedi",
-        "Bağlantını kontrol edip tekrar dene.",
-      );
+      Alert.alert("Su kaydı güncellenemedi", "Bağlantını kontrol edip tekrar dene.");
     } finally {
       setWaterBusy(false);
     }
@@ -178,6 +170,23 @@ export default function Dashboard() {
             <Ionicons name="flash" color={C.lime} size={22} />
           </View>
         </View>
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}>
+          <Pressable
+            onPress={() => router.push("/(tabs)/training")}
+            style={[base.card, { flex: 1, padding: 13 }]}
+          >
+            <Ionicons name="footsteps-outline" size={20} color={C.lime} />
+            <Text style={{ color: C.text, fontWeight: "800", marginVertical: 6 }}>
+              {steps == null ? "Adım gir" : Number(steps).toLocaleString("tr-TR") + " adım"}
+            </Text>
+            <Text style={base.muted}>Antrenman →</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/coach")} style={[base.card, { flex: 1, padding: 13 }]}>
+            <Ionicons name="sparkles-outline" size={20} color={C.lime} />
+            <Text style={{ color: C.text, fontWeight: "800", marginVertical: 6 }}>Dot</Text>
+            <Text style={base.muted}>Koçla planla →</Text>
+          </Pressable>
+        </View>
         <View style={[base.card, s.hero]}>
           <View style={s.row}>
             <View>
@@ -187,20 +196,14 @@ export default function Dashboard() {
                 <Text style={s.unit}> kcal</Text>
               </Text>
             </View>
-            <Text style={s.goal}>
-              {goal ? goal + " kcal hedef" : "Hedef ayarlanmadı"}
-            </Text>
+            <Text style={s.goal}>{goal ? goal + " kcal hedef" : "Hedef ayarlanmadı"}</Text>
           </View>
           <View style={s.track}>
             <View style={[s.fill, { width: Math.min(pct, 100) + "%" }]} />
           </View>
           <View style={s.row}>
             <Text style={base.muted}>
-              {goal
-                ? Math.abs(remaining) +
-                  " kcal " +
-                  (remaining < 0 ? "fazla" : "kaldı")
-                : ""}
+              {goal ? Math.abs(remaining) + " kcal " + (remaining < 0 ? "fazla" : "kaldı") : ""}
             </Text>
             <Text style={s.percent}>{goal ? "%" + pct : ""}</Text>
           </View>
@@ -228,20 +231,13 @@ export default function Dashboard() {
               <Text style={s.ml}>{m.k}</Text>
               {m.goal != null ? (
                 <>
-                  <View
-                    style={[
-                      s.track,
-                      { height: 5, marginTop: 10, marginBottom: 6 },
-                    ]}
-                  >
+                  <View style={[s.track, { height: 5, marginTop: 10, marginBottom: 6 }]}>
                     <View
                       style={[
                         s.fill,
                         {
                           backgroundColor: m.color,
-                          width:
-                            Math.min(100, (m.v / Math.max(m.goal, 1)) * 100) +
-                            "%",
+                          width: Math.min(100, (m.v / Math.max(m.goal, 1)) * 100) + "%",
                         },
                       ]}
                     />
@@ -257,9 +253,7 @@ export default function Dashboard() {
           <Ionicons name="water" color={C.lime} size={22} />
           <View style={{ flex: 1 }}>
             <Text style={s.wtitle}>Su takibi</Text>
-            <Text style={base.muted}>
-              {tot.water.toLocaleString("tr-TR")} / 2.000 ml
-            </Text>
+            <Text style={base.muted}>{tot.water.toLocaleString("tr-TR")} / 2.000 ml</Text>
           </View>
           <Text style={s.percent}>%{Math.round((tot.water / 2000) * 100)}</Text>
         </View>
@@ -283,9 +277,7 @@ export default function Dashboard() {
             </Pressable>
           ))}
         </View>
-        {error ? (
-          <Text style={{ color: C.danger, marginTop: 12 }}>{error}</Text>
-        ) : null}
+        {error ? <Text style={{ color: C.danger, marginTop: 12 }}>{error}</Text> : null}
       </ScrollView>
     </View>
   );

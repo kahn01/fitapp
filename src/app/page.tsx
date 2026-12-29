@@ -23,6 +23,7 @@ import { readLogDate, shiftDate, toLocalDate } from "@/lib/dates";
 import { Nutrition, Water } from "@/components/dashboard/Summary";
 import { MealList, History } from "@/components/dashboard/History";
 import { Dialog, GoalEditor, MealEditor } from "@/components/dashboard/Editors";
+import {Motion} from "@/components/sports/Motion";
 import "./dashboard.css";
 
 const links = [
@@ -30,7 +31,7 @@ const links = [
   ["/insights", "Vitamin ve mineraller", HeartPulse],
   ["/progress", "Vücut ölçüleri", Ruler],
   ["/habits", "Rutin ve uyku", Moon],
-  ["/coach", "AI koç", Sparkles],
+  ["/coach", "Dot · Spor koçu", Sparkles],
   ["/reports", "Raporlar", ClipboardList],
 ] as const;
 type Editor =
@@ -217,6 +218,7 @@ export default function Home() {
           <Plus size={19} /> Öğün ekle
         </button>
       </div>
+      <Motion date={date} today={today} user={userId}/>
       <div className="summary-grid">
         <Nutrition day={day} profile={profile} edit={() => open({ kind: "goals" })} />
         <Water
